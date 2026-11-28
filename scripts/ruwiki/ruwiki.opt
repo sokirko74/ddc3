@@ -1,0 +1,8 @@
+Russian
+IndexMorphPatterns
+StreamVByteIndex
+Bibl string 1 bibl   /TEI.2/teiHeader/fileDesc/sourceDesc[@id="orig"]/bibl
+TextArea body /TEI.2/text/body
+ResumeOnIndexErrors 1
+OutputBibliographyOfHits 1
+EstimateHitsCount 10000
