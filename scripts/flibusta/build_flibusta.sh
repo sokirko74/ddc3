@@ -14,6 +14,9 @@
 ##   extract   extract_selected.py: the books from the zip archives -> $WORK/fb2/<archive>/<BookId>.fb2.gz
 ##             (restartable; the books already extracted in $SEED_FB2 are hard-linked first)
 ##   meta      fb2_meta.py: the fb2 metadata and the text fingerprints -> $WORK/meta.jsonl (restartable)
+##   orth      old_orthography.py: the share of the pre-1918 orthography (ѣ, і, ѳ, ѵ, final ъ) of every book
+##             -> $WORK/orthography.tsv; dedup drops the books with >= $OLD_SHARE of such words
+##             (and the books of excluded_books.tsv: dictionaries chosen by hand)
 ##   dedup     find_duplicates.py: the duplicates (the same text: other editions, other OCR; a book inside
 ##             a bigger one) and the year of creation of every book (the earliest plausible year of all the
 ##             copies: ruwiki, the fb2 dates, the lifetime of the authors) -> $WORK/dedup.tsv (all books,
@@ -33,6 +36,7 @@ set -euo pipefail
 
 PARTS=${PARTS:-8}                                       # the number of the index parts (ddc_daemon leaves)
 MIN_RATES=${MIN_RATES:-3}                               # a book with so many user ratings is taken
+OLD_SHARE=${OLD_SHARE:-0.05}                            # a book with so many words in the old orthography is dropped
 LANG_CODE=${LANG_CODE:-ru}
 FLIBUSTA=${FLIBUSTA:-/mnt/sdb/flibusta}
 ARCHIVES=${ARCHIVES:-$FLIBUSTA/Flibusta.FB2/fb2.Flibusta.Net}   # the torrent: fb2-*.zip
@@ -120,12 +124,17 @@ step_meta() {
     tail -1 "$WORK/meta.log" >&2
 }
 
+step_orth() {
+    log "old orthography -> $WORK/orthography.tsv"
+    python3 "$SCRIPTS/old_orthography.py" "$WORK/fb2" "$WORK/orthography.tsv" -j "$JOBS"
+}
+
 step_dedup() {
     log "duplicates and years -> $WORK/dedup.tsv, $WORK/kept.tsv"
     # only the books of books.tsv (fb2 may have more books from SEED_FB2)
     python3 "$SCRIPTS/find_duplicates.py" "$WORK/dedup.tsv" --meta "$WORK/meta.jsonl" --books "$WORK/books.tsv" \
         --inpx "$INPX" --rates "$LIBRATE" --persons "$WORK/persons.jsonl" --works "$WORK/works.jsonl" \
-        --kept "$WORK/kept.tsv"
+        --exclude "$SCRIPTS/excluded_books.tsv" --old-orthography "$WORK/orthography.tsv" --old-share "$OLD_SHARE" --kept "$WORK/kept.tsv"
 }
 
 step_convert() {
@@ -173,7 +182,7 @@ step_config() {
 }
 
 [ $# -gt 0 ] || { sed -n 's/^## \{0,1\}//p' "$0"; exit 1; }
-[ "$1" = all ] && set -- check download ruwiki select extract meta dedup convert split index config
+[ "$1" = all ] && set -- check download ruwiki select extract meta orth dedup convert split index config
 for s in "$@"; do
     declare -F "step_$s" > /dev/null || { echo "unknown step: $s" >&2; exit 1; }
     "step_$s"
