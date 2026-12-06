@@ -13,12 +13,12 @@ BOOKS        only the books of this list (archive.zip TAB BookId.fb2), else all 
 PERSONS      ruwiki_extract.py: the persons of ruwiki: the years of birth and death of the authors
 WORKS        ruwiki_extract.py: the works with a year in ruwiki
 
-A book whose text is >= --contained (0.8) in a book bigger by 25% (a story in a collection, a volume of an
-omnibus) is inside it. If the bigger book is covered by the books inside it >= --cover (0.85), it is dropped
-("parts": the separate books have better titles, authors and years), else the books inside are dropped
-("in"; not with --keep-contained). Else two books are duplicates if their texts are
-near the same: the Jaccard similarity of the word 5-shingles >= --jaccard (0.4; other editions, other OCR,
-revised texts; different translations of a book share almost no 5-shingles and are not duplicates).
+Two books are duplicates if their texts are near the same: the Jaccard similarity of the word 5-shingles
+>= --jaccard (0.4) and each text is >= --mutual (0.6) in the other one (other editions, other OCR, revised
+texts; different translations share almost no 5-shingles and are not duplicates). Else a book whose text is
+>= --contained (0.8) in a bigger book (a story in a collection, a volume of an omnibus) is inside it. If the
+bigger book is covered by the books inside it >= --cover (0.85), it is dropped ("parts": the separate books
+have better titles, authors and years), else the books inside are dropped ("in"; not with --keep-contained).
 The groups of duplicates are joined transitively; the kept copy is the one with most ratings, then the
 longest one.
 
@@ -150,20 +150,26 @@ def load_works(path):
     return res
 
 
+MIN_SAMPLE = 8       # the sampled shingles for the Jaccard similarity (else the bottom-k sketches)
+MIN_CONTAINED = 3    # ... for the containment of a small book (all of them must be in the bigger one)
+
+
 def similarity(a, b):
     """(Jaccard, the containment of a in b, the containment of b in a)"""
     sa, sb = a["sample"], b["sample"]
-    if len(sa) >= 8 and len(sb) >= 8:
-        i = len(sa & sb)
-        return i / len(sa | sb), i / len(sa), i / len(sb)
+    i = len(sa & sb)
+    ca = i / len(sa) if len(sa) >= MIN_CONTAINED else 0.0
+    cb = i / len(sb) if len(sb) >= MIN_CONTAINED else 0.0
+    if len(sa) >= MIN_SAMPLE and len(sb) >= MIN_SAMPLE:
+        return i / len(sa | sb), ca, cb
     # small texts: the bottom-k sketches
     ba, bb = set(a["bottom"]), set(b["bottom"])
     k = min(len(ba), len(bb), 64)
     if k < 8:
-        return 0.0, 0.0, 0.0
+        return 0.0, ca, cb
     union = sorted(ba | bb)[:k]
     i = sum(1 for h in union if h in ba and h in bb)
-    return i / k, 0.0, 0.0
+    return i / k, ca, cb
 
 
 def candidate_pairs(meta, max_df):
@@ -171,7 +177,7 @@ def candidate_pairs(meta, max_df):
     for bid, d in meta.items():
         for h in d["sample"]:
             index[h].append(bid)
-        if len(d["sample"]) < 8:
+        if len(d["sample"]) < MIN_SAMPLE:
             for h in d["bottom"][:16]:
                 index[("b", h)].append(bid)
     pairs = collections.Counter()
@@ -265,6 +271,10 @@ def main():
     ap.add_argument("--persons")
     ap.add_argument("--works")
     ap.add_argument("--jaccard", type=float, default=0.4)
+    ap.add_argument("--mutual", type=float, default=0.6,
+                    help="duplicates: each text is in the other one at least so much")
+    ap.add_argument("--small-jaccard", type=float, default=0.5,
+                    help="duplicates among the small books (too few sampled shingles for the containment)")
     ap.add_argument("--contained", type=float, default=0.8)
     ap.add_argument("--cover", type=float, default=0.85,
                     help="drop a book covered so much by the books inside it (a collection of separate books)")
@@ -306,17 +316,23 @@ def main():
     sims = {}
     pf = open(a.pairs, "w", encoding="utf-8") if a.pairs else None
     for (x, y), n in pairs.items():
-        if n < 2 and (len(meta[x]["sample"]) >= 8 and len(meta[y]["sample"]) >= 8):
+        if n < 2 and (len(meta[x]["sample"]) >= MIN_SAMPLE and len(meta[y]["sample"]) >= MIN_SAMPLE):
             continue
         j, cx, cy = similarity(meta[x], meta[y])
         if pf and (j >= 0.1 or max(cx, cy) >= 0.3):
             pf.write("%d\t%d\t%.3f\t%.3f\t%.3f\t%d\t%d\t%s\t%s\n" % (
                 x, y, j, cx, cy, meta[x]["words"], meta[y]["words"], inpx[x]["title"], inpx[y]["title"]))
-        small, big, c = (x, y, cx) if meta[x]["words"] < meta[y]["words"] else (y, x, cy)
-        if c >= a.contained and meta[small]["words"] < 0.8 * meta[big]["words"]:
+        small, big, c, cb = (x, y, cx, cy) if meta[x]["words"] < meta[y]["words"] else (y, x, cy, cx)
+        sampled = len(meta[x]["sample"]) >= MIN_SAMPLE and len(meta[y]["sample"]) >= MIN_SAMPLE
+        if sampled and j >= a.jaccard and min(c, cb) >= a.mutual:
+            same = True  # the same text, maybe another edition or a revision
+        elif c >= a.contained and cb < a.mutual and len(meta[small]["sample"]) >= MIN_CONTAINED:
             containers[small].append((c, big))
             parts_of[big].append(small)
-        elif j >= a.jaccard:
+            continue
+        else:
+            same = not sampled and j >= a.small_jaccard
+        if same:
             uf.union(x, y)
             sims[x] = max(sims.get(x, 0), j)
             sims[y] = max(sims.get(y, 0), j)
