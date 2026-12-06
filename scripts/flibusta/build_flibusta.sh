@@ -1,0 +1,180 @@
+#!/bin/bash
+## Build the ddc index of Flibusta from scratch, on the host with the torrent archives (migalka).
+##
+## Usage: build_flibusta.sh STEP...    (or "all": every step in this order)
+##
+##   check     the tools, the archives, the INPX, the free space
+##   download  lib.librate.sql.gz (the user ratings, not in the torrent) from $SQL_URL; if the site does not
+##             answer from this host, download it elsewhere and copy it to $LIBRATE
+##   ruwiki    ruwiki_extract.py: the persons and the dated literary works of the ruwiki CirrusSearch dump
+##             $RUWIKI_DUMP -> $WORK/persons.jsonl, $WORK/works.jsonl (~1 hour; skipped if they exist)
+##   select    the live Russian fb2 books with >= $MIN_RATES ratings (select_books.py) and the books of the
+##             authors with a ruwiki article as a writer, scholar... of Russia/USSR (select_ruwiki_authors.py)
+##             -> $WORK/books.tsv (archive.zip, BookId.fb2)
+##   extract   extract_selected.py: the books from the zip archives -> $WORK/fb2/<archive>/<BookId>.fb2.gz
+##             (restartable; the books already extracted in $SEED_FB2 are hard-linked first)
+##   meta      fb2_meta.py: the fb2 metadata and the text fingerprints -> $WORK/meta.jsonl (restartable)
+##   dedup     find_duplicates.py: the duplicates (the same text: other editions, other OCR; a book inside
+##             a bigger one) and the year of creation of every book (the earliest plausible year of all the
+##             copies: ruwiki, the fb2 dates, the lifetime of the authors) -> $WORK/dedup.tsv (all books,
+##             why dropped, the year and its source), $WORK/kept.tsv (archive.zip, BookId.fb2, year)
+##   convert   fb2tei.py --years: the kept books -> TEI xml.gz in $WORK/tei with the years of kept.tsv
+##   split     make_ddc_parts.py: $PARTS parts of about equal size, the layout of the Moshkov index:
+##             $DDC_DIR/01 .. $DDC_DIR/NN, in each of them $FILE.con, $FILE.opt (#include of
+##             $DDC_DIR/flibusta.opt, a copy of $OPT) and the index $FILE._*
+##   index     ddc_index of the parts, $INDEX_JOBS at a time (logs: $DDC_DIR/NN/index.log)
+##   config    print the lines for ddc_local_corpora.cfg / ddc_server.cfg of the daemon in $DAEMON_DIR
+##             (corpora ${NAME}01.. on ports $PORT+1 ..); the configs are not changed by this script
+##
+## The settings below can be overridden from the environment, e.g. PARTS=4 ./build_flibusta.sh split index
+## Numbers of 2026-12: ~133000 books with >= 3 ratings + ~74000 books of ruwiki authors.
+
+set -euo pipefail
+
+PARTS=${PARTS:-8}                                       # the number of the index parts (ddc_daemon leaves)
+MIN_RATES=${MIN_RATES:-3}                               # a book with so many user ratings is taken
+LANG_CODE=${LANG_CODE:-ru}
+FLIBUSTA=${FLIBUSTA:-/mnt/sdb/flibusta}
+ARCHIVES=${ARCHIVES:-$FLIBUSTA/Flibusta.FB2/fb2.Flibusta.Net}   # the torrent: fb2-*.zip
+INPX=${INPX:-$FLIBUSTA/Flibusta.FB2/flibusta_fb2_local.inpx}    # the torrent: the index of the archives
+RUWIKI_DUMP=${RUWIKI_DUMP:-/mnt/sdb/ruwiki/ruwiki-20251229-cirrussearch-content.json.gz}
+SQL_URL=${SQL_URL:-https://flibusta.site/sql}
+WORK=${WORK:-$FLIBUSTA/build}                           # lists, fb2, tei (~70 + 40 GB)
+LIBRATE=${LIBRATE:-$WORK/lib.librate.sql.gz}
+SEED_FB2=${SEED_FB2:-"$FLIBUSTA/selected $FLIBUSTA/extra/fb2"}   # earlier extractions (the same file system)
+DDC_DIR=${DDC_DIR:-$HOME/aot_ddc_corpus/flibusta/ddc}   # the index (~150 GB)
+FILE=${FILE:-f}                                         # the file names in all the parts: f.con, f.opt, f._*
+NAME=${NAME:-flibusta}                                  # the corpora in the daemon configs: flibusta01 ..
+PORT=${PORT:-17020}                                     # the parts get PORT+1 .. PORT+PARTS
+DAEMON_DIR=${DAEMON_DIR:-$HOME/aot_ddc_corpus}          # where the configs of the running daemon are
+JOBS=${JOBS:-3}                                         # extract, meta, convert
+INDEX_JOBS=${INDEX_JOBS:-2}                             # ~1-2 GB of memory per ddc_index
+SCRIPTS=$(cd "$(dirname "$0")" && pwd)
+DDC3_ROOT=$(cd "$SCRIPTS/../.." && pwd)
+BIN=${BIN:-$DDC3_ROOT/build/src}
+OPT=${OPT:-$SCRIPTS/flibusta.opt}
+export DDC3=${DDC3:-$DDC3_ROOT}
+
+log() { echo "== $(date '+%F %T') $*" >&2; }
+
+step_check() {
+    local ok=1
+    command -v 7z > /dev/null || { echo "no 7z: sudo apt install 7zip (or p7zip-full)" >&2; ok=0; }
+    command -v python3 > /dev/null || { echo "no python3" >&2; ok=0; }
+    [ -x "$BIN/ddc_index/ddc_index" ] || { echo "no $BIN/ddc_index/ddc_index" >&2; ok=0; }
+    [ -d "$ARCHIVES" ] || { echo "no archives $ARCHIVES" >&2; ok=0; }
+    [ -f "$INPX" ] || { echo "no $INPX" >&2; ok=0; }
+    [ -f "$RUWIKI_DUMP" ] || [ -s "$WORK/persons.jsonl" ] || { echo "no $RUWIKI_DUMP" >&2; ok=0; }
+    [ -s "$LIBRATE" ] || echo "no $LIBRATE yet: run the step download" >&2
+    mkdir -p "$WORK" "$DDC_DIR"
+    df -h "$WORK" "$DDC_DIR" >&2
+    [ "$ok" = 1 ]
+}
+
+step_download() {
+    mkdir -p "$WORK"
+    log "download $SQL_URL/lib.librate.sql.gz"
+    # the server is slow and drops connections: resume and retry
+    curl -sS -f -A 'Mozilla/5.0' --retry 10 --retry-all-errors -C - -o "$LIBRATE.part" "$SQL_URL/lib.librate.sql.gz" \
+        && gzip -t "$LIBRATE.part" && mv "$LIBRATE.part" "$LIBRATE" \
+        || { echo "cannot download: download $SQL_URL/lib.librate.sql.gz elsewhere and copy it to $(hostname):$LIBRATE" >&2; exit 1; }
+}
+
+step_ruwiki() {
+    mkdir -p "$WORK"
+    if [ -s "$WORK/persons.jsonl" ] && [ -s "$WORK/works.jsonl" ]; then
+        log "ruwiki: $WORK/persons.jsonl and works.jsonl exist"
+        return
+    fi
+    log "ruwiki: $RUWIKI_DUMP -> $WORK/persons.jsonl, works.jsonl"
+    python3 "$SCRIPTS/ruwiki_extract.py" "$RUWIKI_DUMP" "$WORK/persons.jsonl.tmp" "$WORK/works.jsonl.tmp"
+    mv "$WORK/persons.jsonl.tmp" "$WORK/persons.jsonl"
+    mv "$WORK/works.jsonl.tmp" "$WORK/works.jsonl"
+}
+
+step_select() {
+    [ -s "$LIBRATE" ] || { echo "no $LIBRATE: run the step download" >&2; exit 1; }
+    python3 "$SCRIPTS/select_books.py" "$LIBRATE" "$INPX" "$WORK/rated.tsv" --min-rates "$MIN_RATES" --lang "$LANG_CODE"
+    python3 "$SCRIPTS/select_ruwiki_authors.py" "$WORK/persons.jsonl" "$INPX" "$WORK/rated.tsv" "$WORK/ruwiki_authors.tsv" >&2
+    cut -f1,2 "$WORK/rated.tsv" "$WORK/ruwiki_authors.tsv" | sort -u > "$WORK/books.tsv"
+    log "$(wc -l < "$WORK/rated.tsv") rated + $(wc -l < "$WORK/ruwiki_authors.tsv") of ruwiki authors = $(wc -l < "$WORK/books.tsv") books"
+}
+
+step_extract() {
+    local d
+    mkdir -p "$WORK/fb2"
+    for d in $SEED_FB2; do
+        [ -d "$d" ] || continue
+        log "hard links of $d"
+        cp -aln "$d/." "$WORK/fb2/"
+    done
+    log "extract $WORK/books.tsv into $WORK/fb2 (log: $WORK/extract.log)"
+    python3 "$SCRIPTS/extract_selected.py" "$WORK/books.tsv" "$ARCHIVES" "$WORK/fb2" -j "$JOBS" > "$WORK/extract.log" 2>&1
+    tail -1 "$WORK/extract.log" >&2
+    echo "errors: $(grep -c ^ERROR "$WORK/extract.log" || true)" >&2
+}
+
+step_meta() {
+    log "fb2 metadata and fingerprints -> $WORK/meta.jsonl (log: $WORK/meta.log)"
+    python3 "$SCRIPTS/fb2_meta.py" "$WORK/fb2" "$WORK/meta.jsonl" -j "$JOBS" 2> "$WORK/meta.log"
+    tail -1 "$WORK/meta.log" >&2
+}
+
+step_dedup() {
+    log "duplicates and years -> $WORK/dedup.tsv, $WORK/kept.tsv"
+    # only the books of books.tsv (fb2 may have more books from SEED_FB2)
+    python3 "$SCRIPTS/find_duplicates.py" "$WORK/dedup.tsv" --meta "$WORK/meta.jsonl" --books "$WORK/books.tsv" \
+        --inpx "$INPX" --rates "$LIBRATE" --persons "$WORK/persons.jsonl" --works "$WORK/works.jsonl" \
+        --kept "$WORK/kept.tsv"
+}
+
+step_convert() {
+    log "fb2 -> TEI xml.gz in $WORK/tei (log: $WORK/convert.log)"
+    python3 "$DDC3_ROOT/scripts/fb2tei.py" --gzip -j "$JOBS" --years "$WORK/kept.tsv" "$WORK/fb2" "$WORK/tei" \
+        > "$WORK/convert.log" 2>&1
+    tail -2 "$WORK/convert.log" >&2
+}
+
+step_split() {
+    log "split into $PARTS parts in $DDC_DIR"
+    mkdir -p "$DDC_DIR"
+    cp "$OPT" "$DDC_DIR/flibusta.opt"
+    python3 "$SCRIPTS/make_ddc_parts.py" "$WORK/tei" "$DDC_DIR" "$DDC_DIR/flibusta.opt" \
+        --parts "$PARTS" --file "$FILE" --name "$NAME" --port "$PORT" --selected "$WORK/kept.tsv"
+}
+
+step_index() {
+    log "index $PARTS parts, $INDEX_JOBS at a time"
+    local i d failed="$DDC_DIR/failed_parts"
+    rm -f "$failed"
+    for i in $(seq 1 "$PARTS"); do
+        d=$(printf '%02d' "$i")
+        while [ "$(jobs -rp | wc -l)" -ge "$INDEX_JOBS" ]; do wait -n || true; done
+        ( cd "$DDC_DIR/$d" && "$BIN/ddc_index/ddc_index" "$FILE.con" > index.log 2>&1 \
+            && log "$d done" || echo "$d failed, see $DDC_DIR/$d/index.log" | tee -a "$failed" >&2 ) &
+    done
+    wait
+    [ ! -s "$failed" ]
+}
+
+step_config() {
+    local i d
+    echo "# in $DAEMON_DIR/ddc_local_corpora.cfg (instead of the old Flibusta parts):"
+    for i in $(seq 1 "$PARTS"); do
+        d=$(printf '%02d' "$i")
+        printf '%s%s\t127.0.0.1\t%d\t%s/%s/%s.con\n' "$NAME" "$d" $((PORT + i)) "$DDC_DIR" "$d" "$FILE"
+    done
+    echo "# in $DAEMON_DIR/ddc_server.cfg:"
+    for i in $(seq 1 "$PARTS"); do
+        printf '%s%02d\t127.0.0.1\t%d\n' "$NAME" "$i" $((PORT + i))
+    done
+    echo "# then restart the daemon in $DAEMON_DIR:"
+    echo "#   $BIN/ddc_daemon/ddc_daemon restart -l ddc_local_corpora.cfg -s ddc_server.cfg"
+}
+
+[ $# -gt 0 ] || { sed -n 's/^## \{0,1\}//p' "$0"; exit 1; }
+[ "$1" = all ] && set -- check download ruwiki select extract meta dedup convert split index config
+for s in "$@"; do
+    declare -F "step_$s" > /dev/null || { echo "unknown step: $s" >&2; exit 1; }
+    "step_$s"
+done

@@ -8,6 +8,9 @@ INPUT is an .fb2/.fb2.gz file or a directory (searched recursively); OUTPUT is
 the xml file or the output directory, where the input tree is mirrored
 (Sorted_Books/2005/100196.fb2.gz -> OUTPUT/2005/100196.xml).
 With --gzip the output is x.xml.gz (ddc_index reads .gz corpus files).
+With --years TSV (archive TAB BookId.fb2 TAB year: the kept books of flibusta/find_duplicates.py) only the
+books of the list are converted with the year of the list (<date id="first">YEAR-00-00</date>; 0: unknown,
+0000-00-00) instead of the date of the fb2.
 Existing output files are skipped, so an interrupted run can be restarted.
 Files that cannot be parsed are listed in OUTPUT/fb2tei.errors.
 """
@@ -153,7 +156,10 @@ def get_date(root):
     return "0000-00-00"
 
 
-def convert(root):
+YEARS = {}  # --years: file name -> year (filled in main, the workers get the years in the jobs)
+
+
+def convert(root, year=None):
     strip_namespaces(root)
     ti = root.find("description/title-info")
     if ti is None:
@@ -180,7 +186,7 @@ def convert(root):
             '<author>%s</author>\n'
             '</sourceDesc></fileDesc></teiHeader>\n'
             '<text><body>\n%s\n</body></text></TEI.2>\n'
-            % (escape(bibl), get_date(root), escape(author), escape(text)))
+            % (escape(bibl), "%04d-00-00" % year if year is not None else get_date(root), escape(author), escape(text)))
 
 
 def read_input(path):
@@ -201,9 +207,9 @@ def output_name(path, in_root, out_root, compress):
 
 
 def process(job):
-    src, dst = job
+    src, dst, year = job
     try:
-        xml = convert(parse(read_input(src)))
+        xml = convert(parse(read_input(src)), year)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         tmp = dst + ".tmp"
         data = xml.encode("utf-8")
@@ -215,6 +221,14 @@ def process(job):
         return src, None
     except Exception as e:  # noqa: BLE001 -- one bad book must not stop the run
         return src, "%s: %s" % (type(e).__name__, e)
+
+
+def book_name(path):
+    n = os.path.basename(path)
+    for ext in (".fb2.gz", ".fb2"):
+        if n.endswith(ext):
+            return n[: -len(ext)]
+    return n
 
 
 def find_inputs(in_root):
@@ -231,15 +245,23 @@ def main():
     ap.add_argument("output")
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count())
     ap.add_argument("--gzip", action="store_true", help="write gzip-compressed x.xml.gz")
+    ap.add_argument("--years", help="convert only the books of this list (archive, BookId.fb2, year), with these years")
     args = ap.parse_args()
+    if args.years:
+        with open(args.years, encoding="utf-8") as f:
+            for line in f:
+                p = line.rstrip("\n").split("\t")
+                if len(p) >= 3 and p[2].isdigit():
+                    YEARS[book_name(p[1])] = int(p[2])
 
     if os.path.isfile(args.input):
-        src, err = process((args.input, args.output))
+        src, err = process((args.input, args.output, YEARS.get(book_name(args.input))))
         if err:
             sys.exit("%s: %s" % (src, err))
         return
 
-    jobs = [(s, d) for s in find_inputs(args.input)
+    jobs = [(s, d, YEARS.get(book_name(s))) for s in find_inputs(args.input)
+            if not args.years or book_name(s) in YEARS
             for d in [output_name(s, args.input, args.output, args.gzip)] if not os.path.exists(d)]
     print("%d files to convert" % len(jobs), file=sys.stderr)
     os.makedirs(args.output, exist_ok=True)

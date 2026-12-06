@@ -4,8 +4,8 @@
 
     select_ruwiki_authors.py PERSONS.jsonl INPX SELECTED.tsv OUTPUT.tsv
 
-PERSONS.jsonl: the articles of the category "Персоналии по алфавиту" of the CirrusSearch dump of ruwiki (title,
-redirects, categories). An author of the INPX ("Суханов,Николай,Николаевич") is looked up as "Суханов, Николай
+PERSONS.jsonl (ruwiki_extract.py): the articles of the category "Персоналии по алфавиту" of the CirrusSearch dump
+of ruwiki (title, redirects, categories). An author of the INPX ("Суханов,Николай,Николаевич") is looked up as "Суханов, Николай
 Николаевич" among the titles without the disambiguation in parentheses and the redirects. A person is a writer of
 Russia if a category of a profession has the country ("Публицисты России", "Экономисты СССР"); a namesake writer of
 another country ("Писатели США": Азимов) excludes the name, namesakes of other professions (a hockey player) do not.
