@@ -8,6 +8,8 @@ INPUT is an .fb2/.fb2.gz file or a directory (searched recursively); OUTPUT is
 the xml file or the output directory, where the input tree is mirrored
 (Sorted_Books/2005/100196.fb2.gz -> OUTPUT/2005/100196.xml).
 With --gzip the output is x.xml.gz (ddc_index reads .gz corpus files).
+With --drop-paragraphs TSV (flibusta/boilerplate.py: the first column is paragraph_key) the paragraphs of the
+list (the notices of publishers and pirate channels repeated in many books) are left out.
 With --years TSV (archive TAB BookId.fb2 TAB year: the kept books of flibusta/find_duplicates.py) only the
 books of the list are converted with the year of the list (<date id="first">YEAR-00-00</date>; 0: unknown,
 0000-00-00) instead of the date of the fb2.
@@ -17,6 +19,7 @@ Files that cannot be parsed are listed in OUTPUT/fb2tei.errors.
 
 import argparse
 import gzip
+import hashlib
 import html.entities
 import os
 import re
@@ -83,6 +86,22 @@ def inline_text(el):
     return norm("".join(el.itertext()))
 
 
+def paragraph_key(text):
+    """The key of a paragraph for --drop-paragraphs: md5 of its lower case words (16 hex digits)."""
+    words = re.findall(r"\w+", text.lower().replace("ё", "е"))
+    return hashlib.md5(" ".join(words).encode("utf-8")).hexdigest()[:16]
+
+
+DROP = set()  # --drop-paragraphs: the keys of the paragraphs left out (loaded in every worker)
+
+
+def load_drop(path):
+    global DROP
+    if path:
+        with open(path, encoding="utf-8") as f:
+            DROP = {line.split("\t", 1)[0] for line in f if line.strip() and not line.startswith("#")}
+
+
 class Writer:
     def __init__(self):
         self.lines = []
@@ -98,7 +117,9 @@ class Writer:
     def block(self, el):
         tag = el.tag
         if tag in ("p", "subtitle", "text-author"):
-            self.line(inline_text(el))
+            s = inline_text(el)
+            if not (DROP and paragraph_key(s) in DROP):
+                self.line(s)
         elif tag == "v":
             self.line(inline_text(el), indent="")
         elif tag == "empty-line":
@@ -251,6 +272,7 @@ def main():
     ap.add_argument("output")
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count())
     ap.add_argument("--gzip", action="store_true", help="write gzip-compressed x.xml.gz")
+    ap.add_argument("--drop-paragraphs", help="leave out the paragraphs of this list (boilerplate.py)")
     ap.add_argument("--years", help="convert only the books of this list (archive, BookId.fb2, year), with these years")
     args = ap.parse_args()
     if args.years:
@@ -260,6 +282,7 @@ def main():
                 if len(p) >= 3 and p[2].isdigit():
                     YEARS[book_name(p[1])] = int(p[2])
 
+    load_drop(args.drop_paragraphs)
     if os.path.isfile(args.input):
         src, err = process((args.input, args.output, YEARS.get(book_name(args.input))))
         if err:
@@ -273,7 +296,8 @@ def main():
     os.makedirs(args.output, exist_ok=True)
     errors = 0
     start = time.time()
-    with Pool(args.jobs) as pool, open(os.path.join(args.output, "fb2tei.errors"), "a", encoding="utf-8") as errf:
+    with Pool(args.jobs, initializer=load_drop, initargs=(args.drop_paragraphs,)) as pool, \
+            open(os.path.join(args.output, "fb2tei.errors"), "a", encoding="utf-8") as errf:
         for i, (src, err) in enumerate(pool.imap_unordered(process, jobs, chunksize=16), 1):
             if err:
                 errors += 1

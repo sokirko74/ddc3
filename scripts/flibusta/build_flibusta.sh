@@ -20,6 +20,8 @@
 ##             ($VOCAB: the words >= 3 times in ruwiki or >= 30 times in Flibusta, from the word frequencies
 ##             of the earlier ddc indices)
 ##             (and the books of excluded_books.tsv: dictionaries chosen by hand)
+##   boiler    boilerplate.py: the notices repeated in many books (publishers, ЛитРес, pirate channels: "Цокольный
+##             этаж", "Сайт заблокирован в России... VPN") -> $WORK/boilerplate.tsv; convert leaves them out
 ##   dedup     find_duplicates.py: the duplicates (the same text: other editions, other OCR; a book inside
 ##             a bigger one) and the year of creation of every book (the earliest plausible year of all the
 ##             copies: ruwiki, the fb2 dates, the lifetime of the authors) -> $WORK/dedup.tsv (all books,
@@ -135,6 +137,12 @@ step_checks() {
     python3 "$SCRIPTS/text_checks.py" "$WORK/fb2" "$WORK/text_checks.tsv" --vocab "$VOCAB" -j "$JOBS"
 }
 
+step_boiler() {
+    log "repeated notices -> $WORK/boilerplate.tsv (log: $WORK/boiler.log)"
+    python3 "$SCRIPTS/boilerplate.py" "$WORK/fb2" "$WORK/boilerplate.tsv" -j "$JOBS" 2> "$WORK/boiler.log"
+    tail -1 "$WORK/boiler.log" >&2
+}
+
 step_dedup() {
     log "duplicates and years -> $WORK/dedup.tsv, $WORK/kept.tsv"
     # only the books of books.tsv (fb2 may have more books from SEED_FB2)
@@ -146,8 +154,8 @@ step_dedup() {
 
 step_convert() {
     log "fb2 -> TEI xml.gz in $WORK/tei (log: $WORK/convert.log)"
-    python3 "$DDC3_ROOT/scripts/fb2tei.py" --gzip -j "$JOBS" --years "$WORK/kept.tsv" "$WORK/fb2" "$WORK/tei" \
-        > "$WORK/convert.log" 2>&1
+    python3 "$DDC3_ROOT/scripts/fb2tei.py" --gzip -j "$JOBS" --years "$WORK/kept.tsv" \
+        --drop-paragraphs "$WORK/boilerplate.tsv" "$WORK/fb2" "$WORK/tei" > "$WORK/convert.log" 2>&1
     tail -2 "$WORK/convert.log" >&2
 }
 
@@ -189,7 +197,7 @@ step_config() {
 }
 
 [ $# -gt 0 ] || { sed -n 's/^## \{0,1\}//p' "$0"; exit 1; }
-[ "$1" = all ] && set -- check download ruwiki select extract meta checks dedup convert split index config
+[ "$1" = all ] && set -- check download ruwiki select extract meta checks boiler dedup convert split index config
 for s in "$@"; do
     declare -F "step_$s" > /dev/null || { echo "unknown step: $s" >&2; exit 1; }
     "step_$s"
