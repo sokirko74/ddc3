@@ -140,7 +140,8 @@ def person_name(el):
     return name or norm(el.findtext("nickname") or "")
 
 
-DATE_RE = re.compile(r"(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?")
+# YYYY[-MM[-DD]]; in "1984-1987" the month is not "19": the month and the day are not followed by a digit
+DATE_RE = re.compile(r"(?<!\d)(\d{4})(?!\d)(?:-(\d{1,2})(?!\d)(?:-(\d{1,2})(?!\d))?)?")
 
 
 def get_date(root):
@@ -152,7 +153,12 @@ def get_date(root):
         for s in (el.get("value"), el.text):
             m = DATE_RE.search(s or "")
             if m and 1000 <= int(m.group(1)) <= 2100:
-                return "%s-%02d-%02d" % (m.group(1), int(m.group(2) or 0), int(m.group(3) or 0))
+                month, day = int(m.group(2) or 0), int(m.group(3) or 0)
+                if not 1 <= month <= 12:
+                    month = day = 0
+                elif not 1 <= day <= 31:
+                    day = 0
+                return "%s-%02d-%02d" % (m.group(1), month, day)
     return "0000-00-00"
 
 
