@@ -28,10 +28,14 @@ words: maps, pictures, English: "empty").
 The groups of duplicates are joined transitively; the kept copy is the one with most ratings, then the
 longest one.
 
-The year of a book: the earliest plausible year of all the copies of its group:
+The year of a book: the earliest plausible year of all the copies of its group from the first source that
+has one, in this order (the share of the years within 2 years of ruwiki on the books with a ruwiki year:
+fantlab 92%, date 84%, text 61%):
   wiki       the year of the work in ruwiki (title + author's last name)
-  date       title-info/date of the fb2 (by the rules the date of writing), src_date: src-title-info/date
-  title      a year in the title: "Стихотворения (1912)", "Стихотворения 1824-1873"
+  fantlab    the year of the work on fantlab.ru (--fantlab: the cache of fantlab_years.py; an author's surname, the
+             title, the type of the work fits the size of the book: not a short story for a novel)
+  date       title-info/date of the fb2 (by the rules the date of writing), src_date: src-title-info/date,
+  title      a year in the title: "Стихотворения (1912)", "Стихотворения 1824-1873" (one tier)
   text       the <date> elements of the text (poems, chapters), the years in the end of the text (only
              for the authors with known lifetimes)
   pub        publish-info/year (the edition) when nothing else is known and the authors were alive
@@ -50,10 +54,14 @@ the old fb2 date (as fb2tei.py takes it), authors, title.
 import argparse
 import collections
 import csv
+import os
 import json
 import re
 import sys
 import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fantlab_years import query_of as fantlab_query  # noqa: E402
 
 YEAR = re.compile(r"(?<!\d)(1[0-9]\d\d|20[0-3]\d)(?!\d)")
 TITLE_YEAR = re.compile(r"[(\[]\s*(1[5-9]\d\d|20[0-2]\d)\s*(?:[-–—]\s*(?:1[5-9]\d\d|20[0-2]\d)\s*)?[)\]]"
@@ -221,7 +229,51 @@ class UnionFind:
             self.p[max(a, b)] = min(a, b)
 
 
-def book_years(d, info, persons):
+# fantlab.ru work types: never the year of the book (reviews, comics, magazines...), or only for a small book
+FANTLAB_NEVER = {"review", "interview", "comix", "manga", "graphicnovel", "magazine", "newspaper", "antology",
+                 "anthology series", "bibliography", "bibliography article", "artbook", "excerpt", "encyclopedy"}
+FANTLAB_SMALL = {"shortstory", "microstory", "short", "poem", "sketch", "article", "essay", "piece", "reportage"}
+FANTLAB_SMALL_WORDS = 30000
+
+
+# the order of the sources of the year (after wiki, before pub); in a tier the earliest year
+YEAR_TIERS = [("fantlab",), ("date", "src_date", "title"), ("text",)]
+
+
+def load_fantlab(path):
+    """the query (fantlab_years.query_of) -> the matches of fantlab_years.py"""
+    res = {}
+    for line in open(path, encoding="utf-8"):
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        res[d["q"]] = d["matches"]
+    return res
+
+
+def fantlab_years(fantlab, info, d):
+    """the years of the works of fantlab.ru with the title of the book, an author's surname, a fitting type"""
+    q = fantlab_query(info["title"])
+    lasts = [a[0].lower().replace("ё", "е") for a in info["authors"] if len(a[0]) > 2]
+    tk = title_key(q)
+    res = []
+    for m in fantlab.get(q, []):
+        y = m.get("year")
+        if not y or m.get("type") in FANTLAB_NEVER:
+            continue
+        if m.get("type") in FANTLAB_SMALL and d.get("words", 0) > FANTLAB_SMALL_WORDS:
+            continue
+        who = ((m.get("authors") or "") + " " + (m.get("authors_orig") or "")).lower().replace("ё", "е")
+        if not any(l in who for l in lasts):
+            continue
+        titles = [m.get("rusname") or "", m.get("name") or ""] + re.split(r"[;/]", m.get("altname") or "")
+        if any(title_key(t) == tk for t in titles if t.strip()):
+            res.append(int(y))
+    return res
+
+
+def book_years(d, info, persons, fantlab=None):
     """[(year, source)] the plausible creation years of one copy, the upper bound"""
     lives = [author_life(persons, a) for a in info["authors"]] if persons else []
     # the co-authors without an article are often illustrators or compilers: only the known ones count
@@ -253,6 +305,8 @@ def book_years(d, info, persons):
     res += [(y, "text") for y in d.get("body_dates", [])]
     if births:
         res += [(y, "text") for y in d.get("end_years", [])]
+    if fantlab:
+        res += [(y, "fantlab") for y in fantlab_years(fantlab, info, d)]
     res = [(y, s) for y, s in res if lo <= y <= hi]
     if pub and not lo <= pub <= life_hi:  # an edition after the death of the authors
         pub = None
@@ -284,6 +338,7 @@ def main():
                     help="the share of the unknown lower case words (OCR errors); 1: no check")
     ap.add_argument("--persons")
     ap.add_argument("--works")
+    ap.add_argument("--fantlab", help="the cache of fantlab_years.py")
     ap.add_argument("--jaccard", type=float, default=0.4)
     ap.add_argument("--mutual", type=float, default=0.6,
                     help="duplicates: each text is in the other one at least so much")
@@ -345,6 +400,7 @@ def main():
         persons = load_persons(a.persons, keys)
         print("%d of %d authors in ruwiki" % (len(persons), len(keys)), file=sys.stderr)
     works = load_works(a.works) if a.works else {}
+    fantlab = load_fantlab(a.fantlab) if a.fantlab else {}
 
     pairs = candidate_pairs(meta, a.max_df)
     uf = UnionFind()
@@ -404,7 +460,7 @@ def main():
         for root, g in sorted(groups.items()):
             cands, los, his, pubs, wiki = [], [], [], [], None
             for b in g:
-                c, lo, hi, pub = book_years(meta[b], inpx[b], persons)
+                c, lo, hi, pub = book_years(meta[b], inpx[b], persons, fantlab)
                 cands += c
                 los.append(lo)
                 his.append(hi)
@@ -415,10 +471,12 @@ def main():
                     if wy and (lo <= wy <= max(his) + 30):
                         wiki = (wy, "wiki")
             lo = max(los)
+            tiers = [[c for c in cands if c[1] in tier] for tier in YEAR_TIERS]
+            tiers = [t for t in tiers if t]
             if wiki:
                 year = wiki
-            elif cands:
-                year = min(cands)
+            elif tiers:
+                year = min(tiers[0])
             else:
                 pubs = [p for p in pubs if p >= lo]
                 year = (min(pubs), "pub") if pubs else (0, "")

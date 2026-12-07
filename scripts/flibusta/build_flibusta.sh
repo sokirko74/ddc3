@@ -24,7 +24,7 @@
 ##             этаж", "Сайт заблокирован в России... VPN") -> $WORK/boilerplate.tsv; convert leaves them out
 ##   dedup     find_duplicates.py: the duplicates (the same text: other editions, other OCR; a book inside
 ##             a bigger one) and the year of creation of every book (the earliest plausible year of all the
-##             copies: ruwiki, the fb2 dates, the lifetime of the authors) -> $WORK/dedup.tsv (all books,
+##             copies: ruwiki, fantlab.ru ($FANTLAB), the fb2 dates, the lifetime of the authors) -> $WORK/dedup.tsv (all books,
 ##             why dropped, the year and its source), $WORK/kept.tsv (archive.zip, BookId.fb2, year)
 ##   convert   fb2tei.py --years: the kept books -> TEI xml.gz in $WORK/tei with the years of kept.tsv
 ##   split     make_ddc_parts.py: $PARTS parts of about equal size, the layout of the Moshkov index:
@@ -52,6 +52,7 @@ RUWIKI_DUMP=${RUWIKI_DUMP:-/mnt/sdb/ruwiki/ruwiki-20251229-cirrussearch-content.
 SQL_URL=${SQL_URL:-https://flibusta.site/sql}
 WORK=${WORK:-$FLIBUSTA/build}                           # lists, fb2, tei (~70 + 40 GB)
 LIBRATE=${LIBRATE:-$WORK/lib.librate.sql.gz}
+FANTLAB=${FANTLAB:-$FLIBUSTA/fantlab/cache_all.jsonl}   # fantlab_years.py: the years of fantlab.ru
 VOCAB=${VOCAB:-$WORK/ru_vocab.txt}                      # the vocabulary of the OCR check
 SEED_FB2=${SEED_FB2:-"$FLIBUSTA/selected $FLIBUSTA/extra/fb2"}   # earlier extractions (the same file system)
 DDC_DIR=${DDC_DIR:-$HOME/aot_ddc_corpus/flibusta/ddc}   # the index (~150 GB)
@@ -148,6 +149,7 @@ step_dedup() {
     # only the books of books.tsv (fb2 may have more books from SEED_FB2)
     python3 "$SCRIPTS/find_duplicates.py" "$WORK/dedup.tsv" --meta "$WORK/meta.jsonl" --books "$WORK/books.tsv" \
         --inpx "$INPX" --rates "$LIBRATE" --persons "$WORK/persons.jsonl" --works "$WORK/works.jsonl" \
+        --fantlab "$FANTLAB" \
         --exclude "$SCRIPTS/excluded_books.tsv" --text-checks "$WORK/text_checks.tsv" \
         --old-share "$OLD_SHARE" --ukr-share "$UKR_SHARE" --unknown-share "$UNKNOWN_SHARE" --kept "$WORK/kept.tsv"
 }
