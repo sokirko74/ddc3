@@ -38,6 +38,8 @@ fantlab 92%, date 84%, text 61%):
   title      a year in the title: "Стихотворения (1912)", "Стихотворения 1824-1873" (one tier)
   text       the <date> elements of the text (poems, chapters), the years in the end of the text (only
              for the authors with known lifetimes)
+  file       document-info/date (the fb2 file, >= 2000) of a self-published book (no publisher, ISBN, edition
+             year), not a translation, no author in ruwiki: the texts of the network (author.today...)
   pub        publish-info/year (the edition) when nothing else is known and the authors were alive
 0 (unknown) if nothing is plausible: fb2tei.py --years writes 0000-00-00 then, not the date of the fb2.
 A year is implausible before the age of 12 of the authors or after the death of all of them (ruwiki; the
@@ -237,7 +239,7 @@ FANTLAB_SMALL_WORDS = 30000
 
 
 # the order of the sources of the year (after wiki, before pub); in a tier the earliest year
-YEAR_TIERS = [("fantlab",), ("date", "src_date", "title"), ("text",)]
+YEAR_TIERS = [("fantlab",), ("date", "src_date", "title"), ("text",), ("file",)]
 
 
 def load_fantlab(path):
@@ -307,6 +309,12 @@ def book_years(d, info, persons, fantlab=None):
         res += [(y, "text") for y in d.get("end_years", [])]
     if fantlab:
         res += [(y, "fantlab") for y in fantlab_years(fantlab, info, d)]
+    # self-published (no publisher, ISBN, edition year), not translated, no author in ruwiki: the year of the fb2
+    # file is about the year of writing (author.today and the like; within 2 years of fantlab or ruwiki for 81%
+    # of such books, for 14% if an author was born before 1960: old books scanned later); before 2000 the dates
+    # of the files are wrong
+    if self_published and not known and doc and doc >= 2000 and not (d.get("src_lang") or d.get("src_title")):
+        res.append((doc, "file"))
     res = [(y, s) for y, s in res if lo <= y <= hi]
     if pub and not lo <= pub <= life_hi:  # an edition after the death of the authors
         pub = None
