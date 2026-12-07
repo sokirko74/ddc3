@@ -4,8 +4,10 @@
     text_checks.py FB2_DIR OUTPUT.tsv [--vocab VOCAB.txt] [-j N]
 
 FB2_DIR: <archive>/<BookId>.fb2.gz. OUTPUT.tsv: BookId, words (Cyrillic) and the shares of the words:
-  old        the pre-1918 orthography: ѣ or a final ъ (домъ); not і, a letter of Ukrainian and Belarusian too
-  ukr_bel    Ukrainian or Belarusian: і, ї, є, ґ, ў (the books in these languages, marked as Russian)
+  old        the pre-1918 orthography: ѣ, a final ъ (домъ) or і before a vowel (россіи, сіе: the texts with ѣ and
+             ъ replaced, but і kept); not і alone, a letter of Ukrainian and Belarusian too
+  ukr_bel    Ukrainian or Belarusian: і, ї, є, ґ, ў (the books in these languages, marked as Russian, have 28-36%
+             such words; the Russian books with Ukrainian quotes up to 20%)
   unknown    not in VOCAB (one word per line, lower case: the words frequent in ruwiki and Flibusta), only the
              words of 2+ letters written in lower case (not the names) without ѣ, і...: OCR errors, glued
              and broken words ("сказалаона", "авствуйте"); 0 without --vocab
@@ -24,7 +26,7 @@ BINARY = re.compile(r"<binary[^>]*>.*?</binary>", re.S)
 DESCRIPTION = re.compile(r"<description>.*?</description>", re.S)
 TAG = re.compile(r"<[^>]*>")
 WORD = re.compile(r"[а-яёѣіѳѵїєґўА-ЯЁѢІѲѴЇЄҐЎ]+")
-OLD = re.compile(r"ѣ|ъ$")
+OLD = re.compile(r"ѣ|ъ$|і[аеёиоуыэюяй]")
 UKR_BEL = re.compile(r"[іїєґў]")
 RUSSIAN_LOWER = re.compile(r"^[а-яё]{2,}$")  # a lower case word: not a name
 VOCAB = None

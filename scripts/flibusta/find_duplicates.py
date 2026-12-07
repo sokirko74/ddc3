@@ -20,9 +20,11 @@ texts; different translations share almost no 5-shingles and are not duplicates)
 bigger book is covered by the books inside it >= --cover (0.85), it is dropped ("parts": the separate books
 have better titles, authors and years), else the books inside are dropped ("in"; not with --keep-contained).
 Dropped first (not kept, not in the groups of duplicates): the books of --exclude (dictionaries: "excluded")
-and by --text-checks (text_checks.py): the pre-1918 orthography (>= --old-share of the words with ѣ or a
-final ъ: "old"), Ukrainian or Belarusian (>= --ukr-share of the words with і, ї, є, ґ, ў: "ukr_bel"), OCR
-errors (>= --unknown-share of the lower case words not in the vocabulary: "ocr").
+and by --text-checks (text_checks.py): the pre-1918 orthography (>= --old-share of the words with ѣ, a
+final ъ or і before a vowel: "old"), Ukrainian or Belarusian (>= --ukr-share of the words with і, ї, є, ґ, ў:
+"ukr_bel"), OCR errors (>= --unknown-share of the lower case words not in the vocabulary: "ocr", off by
+default: only Петрушевская's linguistic tales are above 30%), almost no Russian text (< --min-words Cyrillic
+words: maps, pictures, English: "empty").
 The groups of duplicates are joined transitively; the kept copy is the one with most ratings, then the
 longest one.
 
@@ -276,7 +278,8 @@ def main():
     ap.add_argument("--exclude", help="drop the books of this list (BookId TAB reason ...; # comments)")
     ap.add_argument("--text-checks", help="text_checks.py: drop the books in the old orthography, Ukrainian...")
     ap.add_argument("--old-share", type=float, default=0.05, help="the share of the words with ѣ, a final ъ")
-    ap.add_argument("--ukr-share", type=float, default=0.05, help="the share of the words with і, ї, є, ґ, ў")
+    ap.add_argument("--ukr-share", type=float, default=0.25, help="the share of the words with і, ї, є, ґ, ў")
+    ap.add_argument("--min-words", type=int, default=20, help="drop the books with fewer Cyrillic words")
     ap.add_argument("--unknown-share", type=float, default=1.0,
                     help="the share of the unknown lower case words (OCR errors); 1: no check")
     ap.add_argument("--persons")
@@ -314,6 +317,9 @@ def main():
         for r in csv.DictReader(open(a.text_checks, encoding="utf-8"), delimiter="\t"):
             b = int(r["BookId"])
             if b not in meta:
+                continue
+            if float(r["words"]) < a.min_words:
+                old_books[b] = ("empty", meta.pop(b))
                 continue
             for status, col, limit in (("old", "old", a.old_share), ("ukr_bel", "ukr_bel", a.ukr_share),
                                        ("ocr", "unknown", a.unknown_share)):

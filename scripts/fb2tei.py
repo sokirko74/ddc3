@@ -77,8 +77,12 @@ def parse(data):
     return ET.fromstring(text)
 
 
+# a stress mark "´" read as cp1251 is "ґ" (Цветаева: "чтоґ", "воґроны"): after a vowel or alone it is dropped
+STRESS_AS_GHE = re.compile(r"(?<=[аеёиоуыэюяАЕЁИОУЫЭЮЯ])ґ|(?<!\w)ґ(?!\w)")
+
+
 def norm(s):
-    return SPACES.sub(" ", INVALID_XML_CHARS.sub("", s)).strip()
+    return SPACES.sub(" ", STRESS_AS_GHE.sub("", INVALID_XML_CHARS.sub("", s))).strip()
 
 
 def inline_text(el):

@@ -42,7 +42,7 @@ set -euo pipefail
 PARTS=${PARTS:-8}                                       # the number of the index parts (ddc_daemon leaves)
 MIN_RATES=${MIN_RATES:-3}                               # a book with so many user ratings is taken
 OLD_SHARE=${OLD_SHARE:-0.05}                            # a book with so many words in the old orthography is dropped
-UKR_SHARE=${UKR_SHARE:-0.05}                            # ... with so many Ukrainian or Belarusian words
+UKR_SHARE=${UKR_SHARE:-0.25}                            # ... with so many Ukrainian or Belarusian words
 UNKNOWN_SHARE=${UNKNOWN_SHARE:-1}                       # ... with so many OCR errors (1: no check)
 LANG_CODE=${LANG_CODE:-ru}
 FLIBUSTA=${FLIBUSTA:-/mnt/sdb/flibusta}
