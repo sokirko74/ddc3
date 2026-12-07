@@ -14,8 +14,11 @@
 ##   extract   extract_selected.py: the books from the zip archives -> $WORK/fb2/<archive>/<BookId>.fb2.gz
 ##             (restartable; the books already extracted in $SEED_FB2 are hard-linked first)
 ##   meta      fb2_meta.py: the fb2 metadata and the text fingerprints -> $WORK/meta.jsonl (restartable)
-##   orth      old_orthography.py: the share of the pre-1918 orthography (ѣ, final ъ) of every book
-##             -> $WORK/orthography.tsv; dedup drops the books with >= $OLD_SHARE of such words
+##   checks    text_checks.py: the shares of the words of every book in the pre-1918 orthography (ѣ, final ъ),
+##             in Ukrainian or Belarusian (і, ї, є, ґ, ў), not in $VOCAB (OCR errors) -> $WORK/text_checks.tsv;
+##             dedup drops the books with >= $OLD_SHARE, $UKR_SHARE, $UNKNOWN_SHARE of such words
+##             ($VOCAB: the words >= 3 times in ruwiki or >= 30 times in Flibusta, from the word frequencies
+##             of the earlier ddc indices)
 ##             (and the books of excluded_books.tsv: dictionaries chosen by hand)
 ##   dedup     find_duplicates.py: the duplicates (the same text: other editions, other OCR; a book inside
 ##             a bigger one) and the year of creation of every book (the earliest plausible year of all the
@@ -37,6 +40,9 @@ set -euo pipefail
 PARTS=${PARTS:-8}                                       # the number of the index parts (ddc_daemon leaves)
 MIN_RATES=${MIN_RATES:-3}                               # a book with so many user ratings is taken
 OLD_SHARE=${OLD_SHARE:-0.05}                            # a book with so many words in the old orthography is dropped
+UKR_SHARE=${UKR_SHARE:-0.05}                            # ... with so many Ukrainian or Belarusian words
+UNKNOWN_SHARE=${UNKNOWN_SHARE:-1}                       # ... with so many OCR errors (1: no check)
+VOCAB=${VOCAB:-$WORK/ru_vocab.txt}
 LANG_CODE=${LANG_CODE:-ru}
 FLIBUSTA=${FLIBUSTA:-/mnt/sdb/flibusta}
 ARCHIVES=${ARCHIVES:-$FLIBUSTA/Flibusta.FB2/fb2.Flibusta.Net}   # the torrent: fb2-*.zip
@@ -124,9 +130,9 @@ step_meta() {
     tail -1 "$WORK/meta.log" >&2
 }
 
-step_orth() {
-    log "old orthography -> $WORK/orthography.tsv"
-    python3 "$SCRIPTS/old_orthography.py" "$WORK/fb2" "$WORK/orthography.tsv" -j "$JOBS"
+step_checks() {
+    log "text checks -> $WORK/text_checks.tsv"
+    python3 "$SCRIPTS/text_checks.py" "$WORK/fb2" "$WORK/text_checks.tsv" --vocab "$VOCAB" -j "$JOBS"
 }
 
 step_dedup() {
@@ -134,7 +140,8 @@ step_dedup() {
     # only the books of books.tsv (fb2 may have more books from SEED_FB2)
     python3 "$SCRIPTS/find_duplicates.py" "$WORK/dedup.tsv" --meta "$WORK/meta.jsonl" --books "$WORK/books.tsv" \
         --inpx "$INPX" --rates "$LIBRATE" --persons "$WORK/persons.jsonl" --works "$WORK/works.jsonl" \
-        --exclude "$SCRIPTS/excluded_books.tsv" --old-orthography "$WORK/orthography.tsv" --old-share "$OLD_SHARE" --kept "$WORK/kept.tsv"
+        --exclude "$SCRIPTS/excluded_books.tsv" --text-checks "$WORK/text_checks.tsv" \
+        --old-share "$OLD_SHARE" --ukr-share "$UKR_SHARE" --unknown-share "$UNKNOWN_SHARE" --kept "$WORK/kept.tsv"
 }
 
 step_convert() {
@@ -182,7 +189,7 @@ step_config() {
 }
 
 [ $# -gt 0 ] || { sed -n 's/^## \{0,1\}//p' "$0"; exit 1; }
-[ "$1" = all ] && set -- check download ruwiki select extract meta orth dedup convert split index config
+[ "$1" = all ] && set -- check download ruwiki select extract meta checks dedup convert split index config
 for s in "$@"; do
     declare -F "step_$s" > /dev/null || { echo "unknown step: $s" >&2; exit 1; }
     "step_$s"

@@ -19,8 +19,10 @@ texts; different translations share almost no 5-shingles and are not duplicates)
 >= --contained (0.8) in a bigger book (a story in a collection, a volume of an omnibus) is inside it. If the
 bigger book is covered by the books inside it >= --cover (0.85), it is dropped ("parts": the separate books
 have better titles, authors and years), else the books inside are dropped ("in"; not with --keep-contained).
-The books in the pre-1918 orthography (--old-orthography, >= --old-share of the words with ѣ or a final ъ
-) are dropped first ("old"), as well as the books of --exclude (dictionaries: "excluded").
+Dropped first (not kept, not in the groups of duplicates): the books of --exclude (dictionaries: "excluded")
+and by --text-checks (text_checks.py): the pre-1918 orthography (>= --old-share of the words with ѣ or a
+final ъ: "old"), Ukrainian or Belarusian (>= --ukr-share of the words with і, ї, є, ґ, ў: "ukr_bel"), OCR
+errors (>= --unknown-share of the lower case words not in the vocabulary: "ocr").
 The groups of duplicates are joined transitively; the kept copy is the one with most ratings, then the
 longest one.
 
@@ -45,6 +47,7 @@ the old fb2 date (as fb2tei.py takes it), authors, title.
 """
 import argparse
 import collections
+import csv
 import json
 import re
 import sys
@@ -271,9 +274,11 @@ def main():
     ap.add_argument("--rates")
     ap.add_argument("--books")
     ap.add_argument("--exclude", help="drop the books of this list (BookId TAB reason ...; # comments)")
-    ap.add_argument("--old-orthography", help="old_orthography.py: drop the books in the pre-1918 orthography")
-    ap.add_argument("--old-share", type=float, default=0.05,
-                    help="a book is in the old orthography if so many of its words are old (ѣ, final ъ)")
+    ap.add_argument("--text-checks", help="text_checks.py: drop the books in the old orthography, Ukrainian...")
+    ap.add_argument("--old-share", type=float, default=0.05, help="the share of the words with ѣ, a final ъ")
+    ap.add_argument("--ukr-share", type=float, default=0.05, help="the share of the words with і, ї, є, ґ, ў")
+    ap.add_argument("--unknown-share", type=float, default=1.0,
+                    help="the share of the unknown lower case words (OCR errors); 1: no check")
     ap.add_argument("--persons")
     ap.add_argument("--works")
     ap.add_argument("--jaccard", type=float, default=0.4)
@@ -305,13 +310,18 @@ def main():
             if not line.startswith("#") and f[0].strip().isdigit() and int(f[0]) in meta:
                 old_books[int(f[0])] = ("excluded", meta.pop(int(f[0])))
         print("%d books excluded by hand" % len(old_books), file=sys.stderr)
-    if a.old_orthography:
-        for line in open(a.old_orthography, encoding="utf-8"):
-            f = line.split("\t")
-            if int(f[0]) in meta and float(f[3]) >= a.old_share:
-                old_books[int(f[0])] = ("old", meta.pop(int(f[0])))
-        print("%d books in the old orthography" % sum(1 for x in old_books.values() if x[0] == "old"),
-              file=sys.stderr)
+    if a.text_checks:
+        for r in csv.DictReader(open(a.text_checks, encoding="utf-8"), delimiter="\t"):
+            b = int(r["BookId"])
+            if b not in meta:
+                continue
+            for status, col, limit in (("old", "old", a.old_share), ("ukr_bel", "ukr_bel", a.ukr_share),
+                                       ("ocr", "unknown", a.unknown_share)):
+                if float(r[col]) >= limit:
+                    old_books[b] = (status, meta.pop(b))
+                    break
+        c = collections.Counter(x[0] for x in old_books.values())
+        print("dropped by the text checks: %s" % dict(c), file=sys.stderr)
     for bid, d in meta.items():
         inpx.setdefault(bid, {"authors": [tuple((x.split(" ", 1) + [""])[:2]) for x in d.get("authors", [])],
                               "title": d.get("title", ""), "series": "", "genre": ""})
@@ -428,8 +438,8 @@ def main():
                     "; ".join(" ".join(x).strip() for x in inpx[b]["authors"]), inpx[b]["title"]))
         for b, (status, d) in sorted(old_books.items()):
             stats[status] += 1
-            out.write("%d\t%s\t" + status + "\t0\t0\t0\t\t0\t%s\t%s\n" % (
-                b, d["arc"], "; ".join(" ".join(x).strip() for x in inpx[b]["authors"]), inpx[b]["title"]))
+            out.write("%d\t%s\t%s\t0\t0\t0\t\t0\t%s\t%s\n" % (
+                b, d["arc"], status, "; ".join(" ".join(x).strip() for x in inpx[b]["authors"]), inpx[b]["title"]))
     if kept_out:
         kept_out.close()
     for k, v in sorted(stats.items()):
