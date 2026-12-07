@@ -14,7 +14,7 @@
 ##   extract   extract_selected.py: the books from the zip archives -> $WORK/fb2/<archive>/<BookId>.fb2.gz
 ##             (restartable; the books already extracted in $SEED_FB2 are hard-linked first)
 ##   meta      fb2_meta.py: the fb2 metadata and the text fingerprints -> $WORK/meta.jsonl (restartable)
-##   orth      old_orthography.py: the share of the pre-1918 orthography (ѣ, і, ѳ, ѵ, final ъ) of every book
+##   orth      old_orthography.py: the share of the pre-1918 orthography (ѣ, final ъ) of every book
 ##             -> $WORK/orthography.tsv; dedup drops the books with >= $OLD_SHARE of such words
 ##             (and the books of excluded_books.tsv: dictionaries chosen by hand)
 ##   dedup     find_duplicates.py: the duplicates (the same text: other editions, other OCR; a book inside

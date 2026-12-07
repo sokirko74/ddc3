@@ -19,8 +19,8 @@ texts; different translations share almost no 5-shingles and are not duplicates)
 >= --contained (0.8) in a bigger book (a story in a collection, a volume of an omnibus) is inside it. If the
 bigger book is covered by the books inside it >= --cover (0.85), it is dropped ("parts": the separate books
 have better titles, authors and years), else the books inside are dropped ("in"; not with --keep-contained).
-The books in the pre-1918 orthography (--old-orthography, >= --old-share of the words with ѣ, і, ѳ, ѵ or a
-final ъ) are dropped first ("old"), as well as the books of --exclude (dictionaries: "excluded").
+The books in the pre-1918 orthography (--old-orthography, >= --old-share of the words with ѣ or a final ъ
+) are dropped first ("old"), as well as the books of --exclude (dictionaries: "excluded").
 The groups of duplicates are joined transitively; the kept copy is the one with most ratings, then the
 longest one.
 
@@ -273,7 +273,7 @@ def main():
     ap.add_argument("--exclude", help="drop the books of this list (BookId TAB reason ...; # comments)")
     ap.add_argument("--old-orthography", help="old_orthography.py: drop the books in the pre-1918 orthography")
     ap.add_argument("--old-share", type=float, default=0.05,
-                    help="a book is in the old orthography if so many of its words are old (ѣ, і, ѳ, ѵ, final ъ)")
+                    help="a book is in the old orthography if so many of its words are old (ѣ, final ъ)")
     ap.add_argument("--persons")
     ap.add_argument("--works")
     ap.add_argument("--jaccard", type=float, default=0.4)

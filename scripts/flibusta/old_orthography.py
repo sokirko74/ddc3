@@ -4,7 +4,8 @@
     old_orthography.py FB2_DIR OUTPUT.tsv [-j N]
 
 FB2_DIR: <archive>/<BookId>.fb2.gz. OUTPUT.tsv: BookId, words, old words, the share of old words, where an old
-word has ѣ, і, ѳ, ѵ or ends with ъ (домъ). The text is the whole file without the tags (no xml parsing: fast).
+word has ѣ or ends with ъ (домъ); і is not a sign: it is a letter of Ukrainian and Belarusian (the books about
+Ukraine with quotes would be taken). The text is the whole file without the tags (no xml parsing: fast).
 """
 import argparse
 import gzip
@@ -19,7 +20,7 @@ BINARY = re.compile(r"<binary[^>]*>.*?</binary>", re.S)
 DESCRIPTION = re.compile(r"<description>.*?</description>", re.S)
 TAG = re.compile(r"<[^>]*>")
 WORD = re.compile(r"[а-яёѣіѳѵ]+")
-OLD = re.compile(r"[ѣіѳѵ]|ъ$")
+OLD = re.compile(r"ѣ|ъ$")
 
 
 def scan(path):
