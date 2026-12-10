@@ -15,12 +15,14 @@
 ##             (restartable; the books already extracted in $SEED_FB2 are hard-linked first)
 ##   meta      fb2_meta.py: the fb2 metadata and the text fingerprints -> $WORK/meta.jsonl (restartable)
 ##   checks    text_checks.py: the shares of the words of every book in the pre-1918 orthography (ѣ, final ъ),
-##             in Ukrainian or Belarusian (і, ї, є, ґ, ў), not in $VOCAB (OCR errors), the number of the words
-##             of the computer age (интернет...: no early years) -> $WORK/text_checks.tsv;
+##             in Ukrainian or Belarusian (і, ї, є, ґ, ў), not in $VOCAB (OCR errors) -> $WORK/text_checks.tsv;
 ##             dedup drops the books with >= $OLD_SHARE, $UKR_SHARE, $UNKNOWN_SHARE of such words
 ##             ($VOCAB: the words >= 3 times in ruwiki or >= 30 times in Flibusta, from the word frequencies
 ##             of the earlier ddc indices)
 ##             (and the books of excluded_books.tsv: dictionaries chosen by hand)
+##   words     word_years.py scan: the words of word_years.tsv (интернет 1990, колхоз 1918...: not in the texts
+##             before) in the main text and in the footnotes of the selected books -> $WORK/word_hits.tsv (~1.5 h);
+##             dedup takes no earlier years (but ruwiki, fantlab) for the books with them
 ##   boiler    boilerplate.py: the notices repeated in many books (publishers, ЛитРес, pirate channels: "Цокольный
 ##             этаж", "Сайт заблокирован в России... VPN") -> $WORK/boilerplate.tsv; convert leaves them out
 ##   dedup     find_duplicates.py: the duplicates (the same text: other editions, other OCR; a book inside
@@ -144,6 +146,12 @@ step_checks() {
     python3 "$SCRIPTS/text_checks.py" "$WORK/fb2" "$WORK/text_checks.tsv" --vocab "$VOCAB" -j "$JOBS"
 }
 
+step_words() {
+    log "the words of word_years.tsv in the books -> $WORK/word_hits.tsv"
+    python3 "$SCRIPTS/word_years.py" scan "$WORK/fb2" "$SCRIPTS/word_years.tsv" "$WORK/word_hits.tsv" \
+        --books <(cut -f2 "$WORK/books.tsv") -j "$JOBS"
+}
+
 step_boiler() {
     log "repeated notices -> $WORK/boilerplate.tsv (log: $WORK/boiler.log)"
     python3 "$SCRIPTS/boilerplate.py" "$WORK/fb2" "$WORK/boilerplate.tsv" -j "$JOBS" 2> "$WORK/boiler.log"
@@ -157,6 +165,7 @@ step_dedup() {
         --inpx "$INPX" --rates "$LIBRATE" --persons "$WORK/persons.jsonl" --works "$WORK/works.jsonl" \
         --fantlab "$FANTLAB" \
         --exclude "$SCRIPTS/excluded_books.tsv" --text-checks "$WORK/text_checks.tsv" \
+        --word-years "$SCRIPTS/word_years.tsv" --word-hits "$WORK/word_hits.tsv" \
         --old-share "$OLD_SHARE" --ukr-share "$UKR_SHARE" --unknown-share "$UNKNOWN_SHARE" --kept "$WORK/kept.tsv"
 }
 
@@ -220,7 +229,7 @@ step_years() {
 }
 
 [ $# -gt 0 ] || { sed -n 's/^## \{0,1\}//p' "$0"; exit 1; }
-[ "$1" = all ] && set -- check download ruwiki select extract meta checks boiler dedup convert split index config
+[ "$1" = all ] && set -- check download ruwiki select extract meta checks words boiler dedup convert split index config
 for s in "$@"; do
     declare -F "step_$s" > /dev/null || { echo "unknown step: $s" >&2; exit 1; }
     "step_$s"

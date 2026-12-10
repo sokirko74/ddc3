@@ -11,9 +11,6 @@ FB2_DIR: <archive>/<BookId>.fb2.gz. OUTPUT.tsv: BookId, words (Cyrillic) and the
   unknown    not in VOCAB (one word per line, lower case: the words frequent in ruwiki and Flibusta), only the
              words of 2+ letters written in lower case (not the names) without ѣ, і...: OCR errors, glued
              and broken words ("сказалаона", "авствуйте"); 0 without --vocab
-  modern     the number (not a share) of the words of the computer age: интернет, компьютер, смартфон...: a book
-             with them is not from before ~1970 (find_duplicates.py drops such early years of the fb2 dates and
-             the texts: a fanfic dated 1869, a modern history book dated by the years in its title)
 IDS: only these books (the first column of a file: BookId or BookId.fb2), e.g. the kept books with early years.
 The text is the whole file without the description and the tags (no xml parsing: fast).
 """
@@ -33,8 +30,6 @@ WORD = re.compile(r"[а-яёѣіѳѵїєґўА-ЯЁѢІѲѴЇЄҐЎ]+")
 OLD = re.compile(r"ѣ|ъ$|і[аеёиоуыэюяй]")
 UKR_BEL = re.compile(r"[іїєґў]")
 RUSSIAN_LOWER = re.compile(r"^[а-яё]{2,}$")  # a lower case word: not a name
-MODERN = re.compile(r"^(?:интернет|компьютер|смартфон|ноутбук|мобильник|онлайн|айфон|ютуб|фейсбук|твиттер|"
-                    r"инстаграм|вконтакт|вайфа|блогер|флешк|геймер|эсэмэс|имейл|гугл)")
 VOCAB = None
 
 
@@ -60,14 +55,13 @@ def scan(path):
         words = [w.lower() for w in cased]
         old = sum(1 for w in words if OLD.search(w))
         ukr = sum(1 for w in words if UKR_BEL.search(w))
-        modern = sum(1 for w in words if MODERN.match(w))
         unknown = 0
         if VOCAB is not None:
             unknown = sum(1 for w in cased if RUSSIAN_LOWER.match(w) and w not in VOCAB)
-        return path, len(words), old, ukr, unknown, modern
+        return path, len(words), old, ukr, unknown
     except Exception as e:  # noqa: BLE001
         print("ERROR %s %s" % (path, e), file=sys.stderr)
-        return path, 0, 0, 0, 0, 0
+        return path, 0, 0, 0, 0
 
 
 def main():
@@ -87,11 +81,11 @@ def main():
     print("%d books" % len(paths), file=sys.stderr)
     with Pool(a.jobs, initializer=load_vocab, initargs=(a.vocab,)) as p, \
             open(a.output + ".tmp", "w", encoding="utf-8") as out:
-        out.write("BookId\twords\told\tukr_bel\tunknown\tmodern\n")
-        for i, (path, n, old, ukr, unknown, modern) in enumerate(p.imap_unordered(scan, paths, chunksize=16), 1):
+        out.write("BookId\twords\told\tukr_bel\tunknown\n")
+        for i, (path, n, old, ukr, unknown) in enumerate(p.imap_unordered(scan, paths, chunksize=16), 1):
             n1 = max(n, 1)
-            out.write("%s\t%d\t%.4f\t%.4f\t%.4f\t%d\n"
-                      % (os.path.basename(path).split(".")[0], n, old / n1, ukr / n1, unknown / n1, modern))
+            out.write("%s\t%d\t%.4f\t%.4f\t%.4f\n"
+                      % (os.path.basename(path).split(".")[0], n, old / n1, ukr / n1, unknown / n1))
             if i % 10000 == 0:
                 print("%d/%d" % (i, len(paths)), file=sys.stderr, flush=True)
     os.replace(a.output + ".tmp", a.output)

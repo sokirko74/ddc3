@@ -46,8 +46,12 @@ fantlab 92%, date 84%, text 61%):
 0 (unknown) if nothing is plausible: fb2tei.py --years writes 0000-00-00 then, not the date of the fb2.
 A year is implausible before the age of 12 of the authors or after the death of all of them (ruwiki; the
 co-authors without an article, often illustrators or compilers, are not counted), before 1700 if no author
-has a known birth (but wiki and fantlab), before 1970 (but wiki and fantlab) if the book has >= --modern-words
-words of the computer age (--text-checks, the column modern of text_checks.py; not for the translations),
+has a known birth (but wiki and fantlab), before the words of word_years.tsv in the text (--word-years,
+--word-hits: word_years.py scan; but wiki and fantlab; not for the translations; if all the authors are in
+ruwiki and dead, not the words after the death: a modern apparatus of an old book; not the words of kind ref:
+Изд-во АН СССР):
+the year Y of the latest words such that the words of Y or later are >= 2 different ones or >= 5 times in
+the main text (not in the footnotes), then the earliest year is Y - --word-margin,
 after the year of the fb2 file (document-info/date) or of the edition (publish-info/year).
 Years of the dates equal to the date of the fb2 file are used only for books without a publisher
 (self-published texts: the date of the file is the date of writing).
@@ -75,7 +79,8 @@ TITLE_YEAR = re.compile(r"[(\[]\s*(1[5-9]\d\d|20[0-2]\d)\s*(?:[-–—]\s*(?:1[5
 PERIOD = re.compile(r"(?<!\w)(гг|годах|годы|годов|году)(?!\w)", re.I)  # a period in the title, not a date
 NOW = 2026
 UNKNOWN_FLOOR = 1700  # the earliest year of an unknown author (but wiki and fantlab): not "1014" (a typo)
-MODERN_YEAR = 1970    # the words of the computer age (интернет, компьютер...) are not in the texts before
+WORD_MIN_PATTERNS = 2  # the words of word_years.tsv: so many different ones (one may be a quote or a typo)
+WORD_MIN_COUNT = 5     # ... or one so many times
 
 
 def year_of(s):
@@ -260,6 +265,27 @@ FANTLAB_SMALL_WORDS = 30000
 YEAR_TIERS = [("fantlab",), ("date", "src_date", "title"), ("text",), ("file",)]
 
 
+def load_word_hits(table, hits):
+    """BookId -> [(year of the word, pattern, count)]: the words of word_years.tsv (not of kind ref) in the main
+    text of the books (word_years.py scan; not in the footnotes)"""
+    import word_years
+    word_years.init(table)
+    info = {n: (y, kind) for n, _, y, kind in word_years.TABLE}
+    res = {}
+    for r in csv.DictReader(open(hits, encoding="utf-8"), delimiter="\t"):
+        c = collections.Counter()
+        for x in r["main"].split(","):
+            if x:
+                w, k = x.rsplit(":", 1)
+                n = word_years.pattern_of(w)
+                if n and info[n][1] != "ref":
+                    c[n] += int(k)
+        if c:
+            res[int(r["BookId"])] = [(info[n][0], n, k) for n, k in c.items()]
+    print("%d books with the words of %s" % (len(res), table), file=sys.stderr)
+    return res
+
+
 def load_fantlab(path):
     """the query (fantlab_years.query_of) -> the matches of fantlab_years.py"""
     res = {}
@@ -293,9 +319,21 @@ def fantlab_years(fantlab, info, d):
     return res
 
 
-def book_years(d, info, persons, fantlab=None, modern=0):
+def words_year(words):
+    """the year Y of the latest words of word_years.tsv [(year, pattern, count)] such that the words of the year Y
+    or later are >= WORD_MIN_PATTERNS different ones or >= WORD_MIN_COUNT times; None"""
+    patterns, n = set(), 0
+    for y, p, c in sorted(words, reverse=True):
+        patterns.add(p)
+        n += c
+        if len(patterns) >= WORD_MIN_PATTERNS or n >= WORD_MIN_COUNT:
+            return y
+    return None
+
+
+def book_years(d, info, persons, fantlab=None, words=(), word_margin=5):
     """[(year, source)] the plausible creation years of one copy, the bounds, the edition year;
-    modern: the number of the words of the computer age in the text"""
+    words: the words of word_years.tsv in the main text [(year of the word, pattern, count)]"""
     lives = [author_life(persons, a) for a in info["authors"]] if persons else []
     # the co-authors without an article are often illustrators or compilers: only the known ones count
     known = [x for x in lives if x[0] or x[1]]
@@ -335,12 +373,18 @@ def book_years(d, info, persons, fantlab=None, modern=0):
     if self_published and not known and doc and doc >= 2000 and not (d.get("src_lang") or d.get("src_title")):
         res.append((doc, "file"))
     # the sources but wiki and fantlab (checked by the title and the author) are not trusted for an early year
-    # of an unknown author or of a text with the words of the computer age (not a translation: a modern
-    # translation of an old work can have them)
+    # of an unknown author or before the words of word_years.tsv in the text; not for a translation (a modern
+    # translation of an old work has modern words); if all the authors are in ruwiki and dead, not the words after
+    # the death (a comment or a foreword: Пушкин, Гончаров); the comments of the words before the death take
+    # the year of some collections (Ленин, Том 17 of 1909 with колхоз): rather no year than a wrong one
     floor = lo if births else UNKNOWN_FLOOR
+    # (not the books with translators: the magazines and the anthologies have translations among their texts)
     translated = d.get("src_lang") not in (None, "", "ru") or d.get("src_title") or d.get("src_authors")
-    if modern and not translated:
-        floor = max(floor, MODERN_YEAR)
+    limit = max(x[1] for x in lives) if lives and all(x[1] for x in lives) else NOW
+    if words and not translated:
+        wy = words_year([w for w in words if w[0] <= limit])
+        if wy:
+            floor = max(floor, wy - word_margin)
     res = [(y, s) for y, s in res if lo <= y <= hi and (s == "fantlab" or y >= floor)]
     if pub and not floor <= pub <= life_hi:  # an edition after the death of the authors
         pub = None
@@ -406,8 +450,10 @@ def main():
     ap.add_argument("--min-words", type=int, default=20, help="drop the books with fewer Cyrillic words")
     ap.add_argument("--unknown-share", type=float, default=1.0,
                     help="the share of the unknown lower case words (OCR errors); 1: no check")
-    ap.add_argument("--modern-words", type=int, default=2,
-                    help="no early years (but wiki, fantlab) with so many words of the computer age (--text-checks)")
+    ap.add_argument("--word-years", help="word_years.tsv: the words not in the texts before a year")
+    ap.add_argument("--word-hits", help="word_years.py scan: the words of --word-years in the books")
+    ap.add_argument("--word-margin", type=int, default=5,
+                    help="the earliest year of a book: the year of its words (--word-years) - so many years")
     ap.add_argument("--persons")
     ap.add_argument("--works")
     ap.add_argument("--fantlab", help="the cache of fantlab_years.py")
@@ -440,12 +486,9 @@ def main():
             if not line.startswith("#") and f[0].strip().isdigit() and int(f[0]) in meta:
                 old_books[int(f[0])] = ("excluded", meta.pop(int(f[0])))
         print("%d books excluded by hand" % len(old_books), file=sys.stderr)
-    modern = {}  # BookId -> the number of the words of the computer age
     if a.text_checks:
         for r in csv.DictReader(open(a.text_checks, encoding="utf-8"), delimiter="\t"):
             b = int(r["BookId"])
-            if int(r.get("modern") or 0) >= a.modern_words:
-                modern[b] = int(r["modern"])
             if b not in meta:
                 continue
             if float(r["words"]) < a.min_words:
@@ -476,6 +519,7 @@ def main():
         print("%d of %d authors in ruwiki" % (len(persons), len(keys)), file=sys.stderr)
     works = load_works(a.works) if a.works else {}
     fantlab = load_fantlab(a.fantlab) if a.fantlab else {}
+    book_words = load_word_hits(a.word_years, a.word_hits) if a.word_years and a.word_hits else {}
 
     pairs = candidate_pairs(meta, a.max_df)
     uf = UnionFind()
@@ -534,8 +578,10 @@ def main():
         out.write("BookId\tarchive\tstatus\tkept\tsimilarity\tyear\tyear_source\told_date\tauthors\ttitle\n")
         for root, g in sorted(groups.items()):
             cands, los, his, pubs, wiki = [], [], [], [], None
+            # the words of the scanned copies (word_years.py scans the kept ones) count for all the copies
+            words = [w for b in g for w in book_words.get(b, [])]
             for b in g:
-                c, lo, hi, pub = book_years(meta[b], inpx[b], persons, fantlab, modern.get(b, 0))
+                c, lo, hi, pub = book_years(meta[b], inpx[b], persons, fantlab, words, a.word_margin)
                 cands += c
                 los.append(lo)
                 his.append(hi)
