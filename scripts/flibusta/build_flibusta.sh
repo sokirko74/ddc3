@@ -15,7 +15,8 @@
 ##             (restartable; the books already extracted in $SEED_FB2 are hard-linked first)
 ##   meta      fb2_meta.py: the fb2 metadata and the text fingerprints -> $WORK/meta.jsonl (restartable)
 ##   checks    text_checks.py: the shares of the words of every book in the pre-1918 orthography (ѣ, final ъ),
-##             in Ukrainian or Belarusian (і, ї, є, ґ, ў), not in $VOCAB (OCR errors) -> $WORK/text_checks.tsv;
+##             in Ukrainian or Belarusian (і, ї, є, ґ, ў), not in $VOCAB (OCR errors), the number of the words
+##             of the computer age (интернет...: no early years) -> $WORK/text_checks.tsv;
 ##             dedup drops the books with >= $OLD_SHARE, $UKR_SHARE, $UNKNOWN_SHARE of such words
 ##             ($VOCAB: the words >= 3 times in ruwiki or >= 30 times in Flibusta, from the word frequencies
 ##             of the earlier ddc indices)
@@ -33,6 +34,11 @@
 ##   index     ddc_index of the parts, $INDEX_JOBS at a time (logs: $DDC_DIR/NN/index.log)
 ##   config    print the lines for ddc_local_corpora.cfg / ddc_server.cfg of the daemon in $DAEMON_DIR
 ##             (corpora ${NAME}01.. on ports $PORT+1 ..); the configs are not changed by this script
+##
+## Not in "all":
+##   years     after a change of the year rules of find_duplicates.py: dedup again, then patch_years.py writes
+##             the new years into the ready index (and the TEI files) without indexing again (minutes); the
+##             set of the kept books must stay the same (else: convert split index); restart the daemon after
 ##
 ## The settings below can be overridden from the environment, e.g. PARTS=4 ./build_flibusta.sh split index
 ## Numbers of 2026-12: ~133000 books with >= 3 ratings + ~74000 books of ruwiki authors.
@@ -196,6 +202,21 @@ step_config() {
     done
     echo "# then restart the daemon in $DAEMON_DIR:"
     echo "#   $BIN/ddc_daemon/ddc_daemon restart -l ddc_local_corpora.cfg -s ddc_server.cfg"
+}
+
+step_years() {
+    local old="$WORK/kept.tsv.$(date +%Y%m%d%H%M)"
+    cp -p "$WORK/kept.tsv" "$old"
+    cp -p "$WORK/dedup.tsv" "$WORK/dedup.tsv.${old##*.}"
+    step_dedup
+    if ! cmp -s <(cut -f1,2 "$old" | sort) <(cut -f1,2 "$WORK/kept.tsv" | sort); then
+        echo "the kept books changed (not only the years): run convert split index; old lists: $old" >&2
+        return 1
+    fi
+    log "the new years -> the index in $DDC_DIR (changes: $WORK/years_changes.tsv)"
+    python3 "$SCRIPTS/patch_years.py" "$WORK/kept.tsv" "$DDC_DIR"/[0-9][0-9] --file "$FILE" --tei \
+        --changes "$WORK/years_changes.tsv"
+    echo "# restart the daemon: sudo systemctl restart aot-ru-ddc (or ddc_daemon restart in $DAEMON_DIR)"
 }
 
 [ $# -gt 0 ] || { sed -n 's/^## \{0,1\}//p' "$0"; exit 1; }

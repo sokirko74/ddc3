@@ -35,7 +35,9 @@ fantlab 92%, date 84%, text 61%):
   fantlab    the year of the work on fantlab.ru (--fantlab: the cache of fantlab_years.py; an author's surname, the
              title, the type of the work fits the size of the book: not a short story for a novel)
   date       title-info/date of the fb2 (by the rules the date of writing), src_date: src-title-info/date,
-  title      a year in the title: "Стихотворения (1912)", "Стихотворения 1824-1873" (one tier)
+             (the text of the element if the value is a time stamp: ficbook.net writes value="1869-01-01 00:00:00")
+  title      a year in the title: "Стихотворения (1912)", "Стихотворения 1824-1873" (one tier); not with the
+             words of a period: "Террористическая война 1878-1881 гг.", "в 1945–1985 годах"
   text       the <date> elements of the text (poems, chapters), the years in the end of the text (only
              for the authors with known lifetimes)
   file       document-info/date (the fb2 file, >= 2000) of a self-published book (no publisher, ISBN, edition
@@ -43,7 +45,9 @@ fantlab 92%, date 84%, text 61%):
   pub        publish-info/year (the edition) when nothing else is known and the authors were alive
 0 (unknown) if nothing is plausible: fb2tei.py --years writes 0000-00-00 then, not the date of the fb2.
 A year is implausible before the age of 12 of the authors or after the death of all of them (ruwiki; the
-co-authors without an article, often illustrators or compilers, are not counted),
+co-authors without an article, often illustrators or compilers, are not counted), before 1700 if no author
+has a known birth (but wiki and fantlab), before 1970 (but wiki and fantlab) if the book has >= --modern-words
+words of the computer age (--text-checks, the column modern of text_checks.py; not for the translations),
 after the year of the fb2 file (document-info/date) or of the edition (publish-info/year).
 Years of the dates equal to the date of the fb2 file are used only for books without a publisher
 (self-published texts: the date of the file is the date of writing).
@@ -68,12 +72,25 @@ from fantlab_years import query_of as fantlab_query  # noqa: E402
 YEAR = re.compile(r"(?<!\d)(1[0-9]\d\d|20[0-3]\d)(?!\d)")
 TITLE_YEAR = re.compile(r"[(\[]\s*(1[5-9]\d\d|20[0-2]\d)\s*(?:[-–—]\s*(?:1[5-9]\d\d|20[0-2]\d)\s*)?[)\]]"
                         r"|(?<!\d)(1[5-9]\d\d|20[0-2]\d)\s*[-–—]\s*(?:1[5-9]\d\d|20[0-2]\d)(?!\d)")
+PERIOD = re.compile(r"(?<!\w)(гг|годах|годы|годов|году)(?!\w)", re.I)  # a period in the title, not a date
 NOW = 2026
+UNKNOWN_FLOOR = 1700  # the earliest year of an unknown author (but wiki and fantlab): not "1014" (a typo)
+MODERN_YEAR = 1970    # the words of the computer age (интернет, компьютер...) are not in the texts before
 
 
 def year_of(s):
     m = YEAR.search(s or "")
     return int(m.group(1)) if m else None
+
+
+STAMP = re.compile(r"^\S+ \d\d:\d\d:\d\d\s+(\S.*)$")  # fb2_meta.py: "<value> <text>" of a date element
+
+
+def fb2_year(s):
+    """the year of an fb2 date (fb2_meta.py: the value and the text): the text when the value is a time stamp
+    of a program (ficbook.net: value="1869-01-01 00:00:00", the text 2019-08-12 08:18:51)"""
+    m = STAMP.match(s or "")
+    return year_of(m.group(1)) or year_of(s) if m else year_of(s)
 
 
 def name_key(s):
@@ -151,7 +168,7 @@ def author_life(persons, author):
 
 
 def load_works(path):
-    """title key -> [(min year, text with the author)]"""
+    """title key -> [(min year, the author field and categories, the opening (the case kept: names), title)]"""
     res = collections.defaultdict(list)
     for line in open(path, encoding="utf-8"):
         w = json.loads(line)
@@ -159,11 +176,12 @@ def load_works(path):
         ys = [y for y in ys if 800 <= y <= NOW]
         if not ys:
             continue
-        who = " ".join([w.get("author", "")] + w["authors_cat"] + [w["opening"]]).lower().replace("ё", "е")
+        who = " ".join([w.get("author", "")] + w["authors_cat"]).replace("ё", "е")
+        opening = w["opening"].replace("ё", "е")
         for t in [w["title"]] + w["redirects"]:
             k = title_key(t)
             if k:
-                res[k].append((min(ys), who, w["title"]))
+                res[k].append((min(ys), who, opening, w["title"]))
     return res
 
 
@@ -275,8 +293,9 @@ def fantlab_years(fantlab, info, d):
     return res
 
 
-def book_years(d, info, persons, fantlab=None):
-    """[(year, source)] the plausible creation years of one copy, the upper bound"""
+def book_years(d, info, persons, fantlab=None, modern=0):
+    """[(year, source)] the plausible creation years of one copy, the bounds, the edition year;
+    modern: the number of the words of the computer age in the text"""
     lives = [author_life(persons, a) for a in info["authors"]] if persons else []
     # the co-authors without an article are often illustrators or compilers: only the known ones count
     known = [x for x in lives if x[0] or x[1]]
@@ -284,14 +303,14 @@ def book_years(d, info, persons, fantlab=None):
     deaths = [x for _, x in known if x]
     lo = min(births) + 12 if births else 1000
     hi = life_hi = max(deaths) if deaths and len(deaths) == len(known) else NOW
-    doc = year_of(d.get("doc_date"))
+    doc = fb2_year(d.get("doc_date"))
     pub = year_of(d.get("pub_year"))
     for ub in (doc, pub):
         if ub and lo <= ub < hi:
             hi = ub
     res = []
     date = d.get("date") or ""
-    y = year_of(date)
+    y = fb2_year(date)
     self_published = not (d.get("publisher") or d.get("isbn") or pub)
     if y and (date.split()[:1] != (d.get("doc_date") or "").split()[:1] or self_published):
         res.append((y, "date"))
@@ -300,7 +319,7 @@ def book_years(d, info, persons, fantlab=None):
         res.append((y, "src_date"))
     for t in (info["title"], d.get("title") or ""):
         m = TITLE_YEAR.search(t)
-        if m:
+        if m and not PERIOD.search(t):
             res.append((int(m.group(1) or m.group(2)), "title"))
     # the dates of poems and chapters; the years at the end of the text, only for the authors with known
     # lifetimes (else a year of the plot or of a modern edition could be taken)
@@ -315,17 +334,60 @@ def book_years(d, info, persons, fantlab=None):
     # of the files are wrong
     if self_published and not known and doc and doc >= 2000 and not (d.get("src_lang") or d.get("src_title")):
         res.append((doc, "file"))
-    res = [(y, s) for y, s in res if lo <= y <= hi]
-    if pub and not lo <= pub <= life_hi:  # an edition after the death of the authors
+    # the sources but wiki and fantlab (checked by the title and the author) are not trusted for an early year
+    # of an unknown author or of a text with the words of the computer age (not a translation: a modern
+    # translation of an old work can have them)
+    floor = lo if births else UNKNOWN_FLOOR
+    translated = d.get("src_lang") not in (None, "", "ru") or d.get("src_title") or d.get("src_authors")
+    if modern and not translated:
+        floor = max(floor, MODERN_YEAR)
+    res = [(y, s) for y, s in res if lo <= y <= hi and (s == "fantlab" or y >= floor)]
+    if pub and not floor <= pub <= life_hi:  # an edition after the death of the authors
         pub = None
     return res, lo, hi, pub
 
 
+def surname_re(last):
+    """a surname with a capital letter and the inflection (Чехов: Чехова, Толстой: Толстого, Гоголь: Гоголя),
+    not a common word in the article (Русских: "русских писателей"); the last word (де Бальзак: Бальзак), the
+    rest in any case (ДиКамилло: Дикамилло)"""
+    last = last.replace("ё", "е").split()[-1]
+    stem = last[:-1] if len(last) > 4 and last[-1] in "аяйьоеи" else last
+    return re.compile(r"(?<!\w)%s(?i:%s)\w{0,3}(?!\w)" % (re.escape(stem[:1].upper()), re.escape(stem[1:])))
+
+
+def first_name_re(first):
+    """the first name of an author in an article (Антон: Антона), None for an initial or no name"""
+    w = (first.split() or [""])[0].replace("ё", "е")
+    if len(w) < 3 or w.endswith("."):
+        return None
+    stem = w[:-1] if len(w) > 4 and w[-1] in "аяйьоеи" else w
+    return re.compile(r"(?<!\w)%s(?i:%s)" % (re.escape(stem[:1].upper()), re.escape(stem[1:])))
+
+
+NAME_BEFORE = re.compile(r"(?<!\w)[A-ZА-ЯЁ][\w-]*\.?\s*$")  # a first name or an initial before a surname
+
+
+def in_opening(last, first, opening):
+    """a surname in the opening of an article as a name: after a first name or an initial ("Антона Павловича
+    Чехова", "Дж. Р. Р. Толкина"), or with the first name of the author somewhere in it; not "«Русских
+    ведомостях»" for the author Алекс Русских"""
+    for m in last.finditer(opening):
+        if NAME_BEFORE.search(opening[max(0, m.start() - 30):m.start()]):
+            return True
+        if first is not None and first.search(opening):
+            return True
+    return False
+
+
 def wiki_year(works, info, d):
-    lasts = [a[0].lower().replace("ё", "е") for a in info["authors"]]
+    """the year of a ruwiki work with the title of the book: an author's surname in the author field or the
+    categories of the article, or as a name in its opening"""
+    names = [(surname_re(a[0]), first_name_re(a[1])) for a in info["authors"]
+             if a[0].split() and len(a[0].split()[-1]) > 2]
     for t in (info["title"], d.get("title") or ""):
-        for y, who, wt in works.get(title_key(t), []):
-            if any(len(l) > 2 and l in who for l in lasts):
+        for y, who, opening, wt in works.get(title_key(t), []):
+            if any(last.search(who) or in_opening(last, first, opening) for last, first in names):
                 return y, wt
     return None, None
 
@@ -344,6 +406,8 @@ def main():
     ap.add_argument("--min-words", type=int, default=20, help="drop the books with fewer Cyrillic words")
     ap.add_argument("--unknown-share", type=float, default=1.0,
                     help="the share of the unknown lower case words (OCR errors); 1: no check")
+    ap.add_argument("--modern-words", type=int, default=2,
+                    help="no early years (but wiki, fantlab) with so many words of the computer age (--text-checks)")
     ap.add_argument("--persons")
     ap.add_argument("--works")
     ap.add_argument("--fantlab", help="the cache of fantlab_years.py")
@@ -376,9 +440,12 @@ def main():
             if not line.startswith("#") and f[0].strip().isdigit() and int(f[0]) in meta:
                 old_books[int(f[0])] = ("excluded", meta.pop(int(f[0])))
         print("%d books excluded by hand" % len(old_books), file=sys.stderr)
+    modern = {}  # BookId -> the number of the words of the computer age
     if a.text_checks:
         for r in csv.DictReader(open(a.text_checks, encoding="utf-8"), delimiter="\t"):
             b = int(r["BookId"])
+            if int(r.get("modern") or 0) >= a.modern_words:
+                modern[b] = int(r["modern"])
             if b not in meta:
                 continue
             if float(r["words"]) < a.min_words:
@@ -468,7 +535,7 @@ def main():
         for root, g in sorted(groups.items()):
             cands, los, his, pubs, wiki = [], [], [], [], None
             for b in g:
-                c, lo, hi, pub = book_years(meta[b], inpx[b], persons, fantlab)
+                c, lo, hi, pub = book_years(meta[b], inpx[b], persons, fantlab, modern.get(b, 0))
                 cands += c
                 los.append(lo)
                 his.append(hi)
