@@ -29,7 +29,10 @@
 ##             a bigger one) and the year of creation of every book (the earliest plausible year of all the
 ##             copies: ruwiki, fantlab.ru ($FANTLAB), the fb2 dates, the lifetime of the authors) -> $WORK/dedup.tsv (all books,
 ##             why dropped, the year and its source), $WORK/kept.tsv (archive.zip, BookId.fb2, year)
-##   convert   fb2tei.py --years: the kept books -> TEI xml.gz in $WORK/tei with the years of kept.tsv
+##   convert   fb2tei.py --years: the kept books -> TEI xml.gz in $TEI with the years of kept.tsv, without the
+##             sections of an editorial apparatus (--drop-editorial: Примечания, Комментарии, От редакции, Об
+##             авторе, Библиография...) and the footnotes of the books older than their edition by > $OLD_NOTES
+##             years (--drop-old-notes: the comments of a reprint)
 ##   split     make_ddc_parts.py: $PARTS parts of about equal size, the layout of the Moshkov index:
 ##             $DDC_DIR/01 .. $DDC_DIR/NN, in each of them $FILE.con, $FILE.opt (#include of
 ##             $DDC_DIR/flibusta.opt, a copy of $OPT) and the index $FILE._*
@@ -63,13 +66,16 @@ LIBRATE=${LIBRATE:-$WORK/lib.librate.sql.gz}
 FANTLAB=${FANTLAB:-$WORK/fantlab/cache_all.jsonl}       # fantlab_years.py: the years of fantlab.ru (a copy: /mnt/sdb/Yandex.Disk/AOT.RU/flibusta)
 VOCAB=${VOCAB:-$WORK/ru_vocab.txt}                      # the vocabulary of the OCR check
 SEED_FB2=${SEED_FB2:-"$FLIBUSTA/selected $FLIBUSTA/extra/fb2"}   # earlier extractions (the same file system)
-DDC_DIR=${DDC_DIR:-$HOME/aot_ddc_corpus/flibusta/ddc}   # the index (~150 GB)
+TEI=${TEI:-$WORK/tei}                                   # the TEI files of the index (~40 GB)
+DDC_DIR=${DDC_DIR:-$HOME/aot_ddc_corpus/flibusta/ddc}   # the index (~120 GB); a new build next to the running
+                                                        # one: TEI=$WORK/tei2 DDC_DIR=...ddc2, then the configs
+OLD_NOTES=${OLD_NOTES:-10}                              # convert: no footnotes if the edition is so much later
 FILE=${FILE:-f}                                         # the file names in all the parts: f.con, f.opt, f._*
 NAME=${NAME:-flibusta}                                  # the corpora in the daemon configs: flibusta01 ..
 PORT=${PORT:-17020}                                     # the parts get PORT+1 .. PORT+PARTS
 DAEMON_DIR=${DAEMON_DIR:-$HOME/aot_ddc_corpus}          # where the configs of the running daemon are
 JOBS=${JOBS:-3}                                         # extract, meta, convert
-INDEX_JOBS=${INDEX_JOBS:-2}                             # ~1-2 GB of memory per ddc_index
+INDEX_JOBS=${INDEX_JOBS:-3}                             # ~1-2 GB of memory per ddc_index
 SCRIPTS=$(cd "$(dirname "$0")" && pwd)
 DDC3_ROOT=$(cd "$SCRIPTS/../.." && pwd)
 BIN=${BIN:-$DDC3_ROOT/build/src}
@@ -170,9 +176,10 @@ step_dedup() {
 }
 
 step_convert() {
-    log "fb2 -> TEI xml.gz in $WORK/tei (log: $WORK/convert.log)"
+    log "fb2 -> TEI xml.gz in $TEI (log: $WORK/convert.log)"
     python3 "$DDC3_ROOT/scripts/fb2tei.py" --gzip -j "$JOBS" --years "$WORK/kept.tsv" \
-        --drop-paragraphs "$WORK/boilerplate.tsv" "$WORK/fb2" "$WORK/tei" > "$WORK/convert.log" 2>&1
+        --drop-paragraphs "$WORK/boilerplate.tsv" --drop-editorial --drop-old-notes "$OLD_NOTES" \
+        "$WORK/fb2" "$TEI" > "$WORK/convert.log" 2>&1
     tail -2 "$WORK/convert.log" >&2
 }
 
@@ -180,7 +187,7 @@ step_split() {
     log "split into $PARTS parts in $DDC_DIR"
     mkdir -p "$DDC_DIR"
     cp "$OPT" "$DDC_DIR/flibusta.opt"
-    python3 "$SCRIPTS/make_ddc_parts.py" "$WORK/tei" "$DDC_DIR" "$DDC_DIR/flibusta.opt" \
+    python3 "$SCRIPTS/make_ddc_parts.py" "$TEI" "$DDC_DIR" "$DDC_DIR/flibusta.opt" \
         --parts "$PARTS" --file "$FILE" --name "$NAME" --port "$PORT" --selected "$WORK/kept.tsv"
 }
 

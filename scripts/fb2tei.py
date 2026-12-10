@@ -13,6 +13,15 @@ list (the notices of publishers and pirate channels repeated in many books) are 
 With --years TSV (archive TAB BookId.fb2 TAB year: the kept books of flibusta/find_duplicates.py) only the
 books of the list are converted with the year of the list (<date id="first">YEAR-00-00</date>; 0: unknown,
 0000-00-00) instead of the date of the fb2.
+With --drop-editorial the sections (any depth) and the bodies with the titles of an editorial apparatus are
+left out: Примечания, Комментарии, От издательства / редакции / редактора / составителя / переводчика,
+Предисловие переводчика / редактора / к русскому изданию, Об авторе, Выходные данные, Указатель имен,
+Библиография, Литература, Иллюстрации, Содержание... (EDITORIAL; not "Примечание автора", not a bare
+"Предисловие" or "Послесловие": often the author's). In the books of 1900-1995 such sections have 5 times more
+words of word_years.tsv later than the book (интернет, комсомол...) than the rest of the text.
+With --drop-old-notes N the footnote bodies (<body name="notes|comments|footnotes">) of a book older than its
+edition by more than N years (the year of --years, the edition: publish-info/year, else document-info/date)
+are left out: the comments of the editors of a reprint; the notes of the books of their time are kept.
 Existing output files are skipped, so an interrupted run can be restarted.
 Files that cannot be parsed are listed in OUTPUT/fb2tei.errors.
 """
@@ -99,6 +108,46 @@ def paragraph_key(text):
 DROP = set()  # --drop-paragraphs: the keys of the paragraphs left out (loaded in every worker)
 
 
+# the titles of an editorial apparatus (lower case, ё -> е, only letters, digits and single spaces; an optional
+# number before): --drop-editorial. The first ones may go on ("Комментарии к роману"), the ambiguous ones are
+# whole titles ("Литература", not "Литература и революция"; "Содержание", not "Содержание и форма")
+EDITORIAL = re.compile(
+    r"^(?:[ivxlc\d]+ )?(?:"
+    r"(?:комментари\w*|примечани(?!\w* автора)\w*|от издател\w*|от издательств\w*|от редакци\w*|"
+    r"от редактор\w*|от составител\w*|от переводчик\w*|"
+    r"предисловие (?:переводчика|редактора|редакции|составителя|издателя|к русскому изданию)|"
+    r"(?:коротко )?об автор\w*|сведения об автор\w*|выходные данные|"
+    r"список (?:сокращений|литературы|иллюстраций|источников)|указатель (?:имен|собственных|литературы)\w*|"
+    r"библиографи\w*|использованн\w* литератур\w*|историческая справка|хроника жизни|летопись жизни|"
+    r"основные даты|даты жизни)(?: .*)?"
+    r"|info|литература|источники|источники и литература|литература и источники|указатель|указатели|"
+    r"вклейка|вклейки|иллюстрации|фотографии|содержание|оглавление|глоссарий|словарь|"
+    r"словарь (?:\w+ )?терминов|словарь имен|благодарности|благодарность)$")
+DROP_EDITORIAL = False
+NOTE_BODIES = ("notes", "comments", "footnotes")
+
+
+def title_key(el):
+    """the normalized title of a section or a body (EDITORIAL)"""
+    t = el.find("title")
+    if t is None:
+        return ""
+    s = " ".join(inline_text(p) for p in t.findall("p")).lower().replace("ё", "е")
+    return " ".join(re.sub(r"[^а-яa-z0-9 ]+", " ", s).split())
+
+
+def editorial(el):
+    return DROP_EDITORIAL and bool(EDITORIAL.match(title_key(el)))
+
+
+def init_worker(drop_paragraphs, drop_editorial, old_notes):
+    """the options in a worker (Python 3.14: forkserver, the globals of the parent are not inherited)"""
+    global DROP_EDITORIAL, OLD_NOTES
+    load_drop(drop_paragraphs)
+    DROP_EDITORIAL = drop_editorial
+    OLD_NOTES = old_notes
+
+
 def load_drop(path):
     global DROP
     if path:
@@ -148,6 +197,8 @@ class Writer:
             if tag == "date":
                 self.line(inline_text(el))
                 return
+            if tag == "section" and editorial(el):
+                return
             if tag in ("section", "epigraph", "cite"):
                 self.blank()
             for c in el:
@@ -190,6 +241,21 @@ def get_date(root):
 YEARS = {}  # --years: file name -> year (filled in main, the workers get the years in the jobs)
 
 
+def edition_year(root):
+    """publish-info/year, else the year of document-info/date (the fb2 file)"""
+    for path in ("description/publish-info/year", "description/document-info/date"):
+        el = root.find(path)
+        if el is not None:
+            for s in (el.text, el.get("value")):
+                m = DATE_RE.search(s or "")
+                if m and 1500 <= int(m.group(1)) <= 2100:
+                    return int(m.group(1))
+    return None
+
+
+OLD_NOTES = None  # --drop-old-notes: the years between the book and its edition
+
+
 def convert(root, year=None):
     strip_namespaces(root)
     ti = root.find("description/title-info")
@@ -201,10 +267,13 @@ def convert(root, year=None):
     bibl = ". ".join(s for s in (author, title) if s)
 
     main, notes = Writer(), Writer()
-    for body in root.findall("body"):
-        if body.get("name") in ("notes", "comments", "footnotes"):
-            notes.block(body)
-        else:
+    edition = edition_year(root) if OLD_NOTES is not None and year else None
+    drop_notes = edition is not None and edition - year > OLD_NOTES
+    for i, body in enumerate(root.findall("body")):
+        if body.get("name") in NOTE_BODIES:
+            if not drop_notes:
+                notes.block(body)
+        elif i == 0 or not editorial(body):  # the title of the first body is the title of the book
             main.block(body)
     text = main.text()
     notes_text = notes.text()
@@ -278,6 +347,10 @@ def main():
     ap.add_argument("--gzip", action="store_true", help="write gzip-compressed x.xml.gz")
     ap.add_argument("--drop-paragraphs", help="leave out the paragraphs of this list (boilerplate.py)")
     ap.add_argument("--years", help="convert only the books of this list (archive, BookId.fb2, year), with these years")
+    ap.add_argument("--drop-editorial", action="store_true",
+                    help="leave out the sections of an editorial apparatus (EDITORIAL: Примечания, Комментарии...)")
+    ap.add_argument("--drop-old-notes", type=int, metavar="N",
+                    help="leave out the footnotes of a book older than its edition by > N years (needs --years)")
     args = ap.parse_args()
     if args.years:
         with open(args.years, encoding="utf-8") as f:
@@ -286,7 +359,8 @@ def main():
                 if len(p) >= 3 and p[2].isdigit():
                     YEARS[book_name(p[1])] = int(p[2])
 
-    load_drop(args.drop_paragraphs)
+    settings = (args.drop_paragraphs, args.drop_editorial, args.drop_old_notes)
+    init_worker(*settings)
     if os.path.isfile(args.input):
         src, err = process((args.input, args.output, YEARS.get(book_name(args.input))))
         if err:
@@ -300,7 +374,7 @@ def main():
     os.makedirs(args.output, exist_ok=True)
     errors = 0
     start = time.time()
-    with Pool(args.jobs, initializer=load_drop, initargs=(args.drop_paragraphs,)) as pool, \
+    with Pool(args.jobs, initializer=init_worker, initargs=settings) as pool, \
             open(os.path.join(args.output, "fb2tei.errors"), "a", encoding="utf-8") as errf:
         for i, (src, err) in enumerate(pool.imap_unordered(process, jobs, chunksize=16), 1):
             if err:
