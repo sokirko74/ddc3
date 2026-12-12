@@ -14,8 +14,9 @@ With --years TSV (archive TAB BookId.fb2 TAB year: the kept books of flibusta/fi
 books of the list are converted with the year of the list (<date id="first">YEAR-00-00</date>; 0: unknown,
 0000-00-00) instead of the date of the fb2.
 With --drop-editorial the sections (any depth) and the bodies with the titles of an editorial apparatus are
-left out: Примечания, Комментарии, От издательства / редакции / редактора / составителя / переводчика,
-Предисловие переводчика / редактора / к русскому изданию, Об авторе, Выходные данные, Указатель имен,
+left out, if together they have less than a half of the words of the book (else it is a book of comments):
+Примечания, Комментарии, От издательства / редакции / редактора / составителя / переводчика, Предисловие
+переводчика / редактора / к русскому изданию, Об авторе, Выходные данные, Указатель имен,
 Библиография, Литература, Иллюстрации, Содержание... (EDITORIAL; not "Примечание автора", not a bare
 "Предисловие" or "Послесловие": often the author's). In the books of 1900-1995 such sections have 5 times more
 words of word_years.tsv later than the book (интернет, комсомол...) than the rest of the text.
@@ -136,8 +137,27 @@ def title_key(el):
     return " ".join(re.sub(r"[^а-яa-z0-9 ]+", " ", s).split())
 
 
+BOOK_WORDS = 0    # the words of the main bodies of the book being converted (editorial)
+WORD_RE = re.compile(r"\w+")
+
+
+def words_of(el):
+    return len(WORD_RE.findall(" ".join(el.itertext())))
+
+
 def editorial(el):
-    return DROP_EDITORIAL and bool(EDITORIAL.match(title_key(el)))
+    """a section or a body of an editorial apparatus by the title; none in a book where they have the most of
+    the words (BOOK_WORDS = 0): a section with the whole text ("Комментарий к Федеральному закону...",
+    "Содержание" around the chapters), a book of comments (Адамович, "Комментарии")"""
+    return (DROP_EDITORIAL and bool(EDITORIAL.match(title_key(el)))
+            and words_of(el) * 2 < BOOK_WORDS)
+
+
+def editorial_words(el):
+    """the words of the outermost editorial sections in el"""
+    if el.tag == "section" and EDITORIAL.match(title_key(el)):
+        return words_of(el)
+    return sum(editorial_words(c) for c in el if c.tag == "section" or c.tag == "body")
 
 
 def init_worker(drop_paragraphs, drop_editorial, old_notes):
@@ -266,6 +286,14 @@ def convert(root, year=None):
     title = norm(ti.findtext("book-title") or "")
     bibl = ". ".join(s for s in (author, title) if s)
 
+    global BOOK_WORDS
+    if DROP_EDITORIAL:
+        bodies = [b for b in root.findall("body") if b.get("name") not in NOTE_BODIES]
+        BOOK_WORDS = sum(words_of(b) for b in bodies)
+        drop = sum(words_of(b) if i and EDITORIAL.match(title_key(b)) else editorial_words(b)
+                   for i, b in enumerate(bodies))
+        if drop * 2 >= BOOK_WORDS:
+            BOOK_WORDS = 0
     main, notes = Writer(), Writer()
     edition = edition_year(root) if OLD_NOTES is not None and year else None
     drop_notes = edition is not None and edition - year > OLD_NOTES
