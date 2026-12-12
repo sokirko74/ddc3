@@ -75,7 +75,8 @@ NAME=${NAME:-flibusta}                                  # the corpora in the dae
 PORT=${PORT:-17020}                                     # the parts get PORT+1 .. PORT+PARTS
 DAEMON_DIR=${DAEMON_DIR:-$HOME/aot_ddc_corpus}          # where the configs of the running daemon are
 JOBS=${JOBS:-3}                                         # extract, meta, convert
-INDEX_JOBS=${INDEX_JOBS:-3}                             # ~1-2 GB of memory per ddc_index
+INDEX_JOBS=${INDEX_JOBS:-2}                             # ~2.5 GB of memory per ddc_index; 3 with the daemon (10 GB) on
+                                                        # the same host (15 GB) swapped the daemon out: no answers
 SCRIPTS=$(cd "$(dirname "$0")" && pwd)
 DDC3_ROOT=$(cd "$SCRIPTS/../.." && pwd)
 BIN=${BIN:-$DDC3_ROOT/build/src}
