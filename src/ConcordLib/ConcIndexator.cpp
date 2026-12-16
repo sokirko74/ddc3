@@ -71,7 +71,6 @@ void CConcIndexator::InitGraphan()  {
     Graphmat.m_bUseParagraphTagToDivide = m_bUseParagraphTagToDivide;
     Graphmat.m_bEmptyLineIsSentenceDelim = m_bEmptyLineIsSentenceDelim;
     Graphmat.m_bUseIndention = m_bUseIndention;
-    Graphmat.m_bKeepUnknownChars = true;   //-- e.g. Greek words in a Russian text are indexed, see GetTokenUtf8()
     try {
         Graphmat.LoadDicts(m_Language);
     }
@@ -516,7 +515,7 @@ void CConcIndexator::IndexTextOrHtmlFile(CIndexDocument* document) {
         bool bSentenceEnd = false;
         bool bToken = IsDWDSToken(GraLineNo);
         if (bToken) {
-            //-- the index stores utf8 tokens (graphan works with single-byte strings inside)
+            //-- the index stores utf8 tokens (graphan is utf-8: e.g. Greek words in a Russian text are words)
             std::string Token = Graphmat.GetTokenUtf8(GraLineNo);
             if (m_Language == morphRussian)
                 ReplaceRussianJo(Token);
