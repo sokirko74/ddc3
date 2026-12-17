@@ -516,7 +516,7 @@ void CConcIndexator::IndexTextOrHtmlFile(CIndexDocument* document) {
         bool bToken = IsDWDSToken(GraLineNo);
         if (bToken) {
             //-- the index stores utf8 tokens (graphan is utf-8: e.g. Greek words in a Russian text are words)
-            std::string Token = Graphmat.GetTokenUtf8(GraLineNo);
+            std::string Token = Graphmat.GetToken(GraLineNo);
             if (m_Language == morphRussian)
                 ReplaceRussianJo(Token);
             size_t TokenLen = Token.length();
@@ -541,7 +541,7 @@ void CConcIndexator::IndexTextOrHtmlFile(CIndexDocument* document) {
                 && (Graphmat.HasDescr(GraLineNo, OUp)
                     || Graphmat.HasDescr(GraLineNo, OUpLw))
                 ) {
-                std::string UpperToken = Graphmat.GetUnits()[GraLineNo].GetTokenUpperUtf8();
+                std::string UpperToken = Graphmat.GetUnits()[GraLineNo].GetTokenUpper();
                 OneIndexLine[TokenLen + 1] = globalFieldDelimeter;
                 strcpy(OneIndexLine + TokenLen + 2, m_pDwdsThesaurus->GetAllThesInterpetations(UpperToken.c_str()).c_str());
             }

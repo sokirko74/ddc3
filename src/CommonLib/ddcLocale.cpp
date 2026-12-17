@@ -124,11 +124,11 @@ std::string stolower(const std::string &s)
 //--------------------------------------------------------------
 std::string& ddcMakeUpper(std::string& word, MorphLanguageEnum langua)
 {
-    return MakeUpperUtf8(word);
+    return MakeUpper(word);
 }
 
 //--------------------------------------------------------------
 std::string& ddcMakeLower(std::string& word, MorphLanguageEnum langua)
 {
-    return MakeLowerUtf8(word);
+    return MakeLower(word);
 }

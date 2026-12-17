@@ -752,7 +752,7 @@ string CQCount::countOptionsToString() {
     if (m_sort != NoSort) {
         string sortstr(" #");
         sortstr += HitSortEnumStrings[m_sort];
-        EngMakeUpper(sortstr);
+        AsciiMakeUpper(sortstr);
         qs += sortstr;
         if (!m_lo.empty() || !m_hi.empty()) {
             qs.push_back('[');

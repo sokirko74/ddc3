@@ -16,7 +16,7 @@ vector<string> GetGramInfosFromWord(const string& WordUtf8, MorphLanguageEnum La
     string Codes;
     {
         vector<CFormInfo> Paradigms;
-        Lemmatizer->CreateParadigmCollectionUtf8(false, WordUtf8, true, Paradigms, false);
+        Lemmatizer->CreateParadigmCollection(false, WordUtf8, true, Paradigms, false);
         for (const CFormInfo& F : Paradigms) {
             string Common = F.GetCommonAncode();
             Codes += Common.empty() ? string("??") : Common.substr(0, 2);

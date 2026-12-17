@@ -99,7 +99,7 @@ string GetStringByParadigm (const CFormInfo*  piParadigm, MorphLanguageEnum Lang
     };
 
     Result += "</TD><TD>";  
-    Result +=  piParadigm->GetWordFormUtf8(0);
+    Result +=  piParadigm->GetWordForm(0);
     Result += "</TD><TD>";  
     string GramInfo;
     try
@@ -117,7 +117,7 @@ string GetStringByParadigm (const CFormInfo*  piParadigm, MorphLanguageEnum Lang
 
     if (!piParadigm->m_bFound)
     {
-        Result += piParadigm->GetSrcNormUtf8();
+        Result += piParadigm->GetSrcNorm();
     }
     Result += "</TD></TR>"; 
     return Result;
@@ -134,7 +134,7 @@ bool GetParadigmCollection(string WordFormUtf8, vector<CFormInfo>&  Paradigms, M
     try 
     {
         if (GetLemmatizerByLanguage(Langua) == 0) return false;
-        if (!GetLemmatizerByLanguage(Langua)->CreateParadigmCollectionUtf8(false, WordFormUtf8, true, Paradigms))
+        if (!GetLemmatizerByLanguage(Langua)->CreateParadigmCollection(false, WordFormUtf8, true, Paradigms))
             return false;   //-- a character outside the alphabet of the morphology
     }
     catch (...)
@@ -266,7 +266,7 @@ string GetParadigmFromDictionary (CFormInfo* piParadigm, MorphLanguageEnum Langu
         for (long i=0; i < GramInfo.length(); i+=2)
         {
             CFormAndGrammems F;
-            F.m_Form = piParadigm->GetWordFormUtf8(j);
+            F.m_Form = piParadigm->GetWordForm(j);
             BYTE AccentedCharNo = piParadigm->GetAccentedVowel(j);   //-- the number of the character
             if (AccentedCharNo != 255) {
                 wstring w = utf8_to_wstring(F.m_Form);

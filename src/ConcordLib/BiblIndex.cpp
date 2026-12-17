@@ -427,7 +427,7 @@ CBiblExpander *CBiblIndex::AddBiblExpander(const string &spec) {
     //-- parse spec
     string cls(s_cls);
     Trim(cls);
-    EngMakeLower(cls);
+    AsciiMakeLower(cls);
     if (cls.empty()) {
         throw CDDCExpc(errLogic, "unknown BiblExpander class `%s'", s_cls.c_str());
     } else {

@@ -62,7 +62,7 @@ bool CDDCServerOptions::Set(const string& Option, const string& Value, const str
 {
     StringTokenizer fields(Value.c_str(), " \t\r\n");
     string opt(Option);
-    EngMakeLower(opt);
+    AsciiMakeLower(opt);
 
     if (Option.empty() || Option[0]=='#' || Option.find("//")==0)
         return true;

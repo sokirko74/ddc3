@@ -135,7 +135,7 @@ void TxLang::setLanguage(const string &lang) {
 // utf-8 helpers
 
 // the first character in upper case
-static string UpperFirstLetterUtf8(const string& s) {
+static string UpperFirstLetter(const string& s) {
     wstring w = utf8_to_wstring(s);
     if (w.empty()) return s;
     w[0] = (wchar_t)toupper_utf32((uint32_t)w[0]);
@@ -143,7 +143,7 @@ static string UpperFirstLetterUtf8(const string& s) {
 }
 
 // the first character is a lowercase letter
-static bool FirstLetterIsLowerUtf8(const string& s) {
+static bool FirstLetterIsLower(const string& s) {
     wstring w = utf8_to_wstring(s);
     return !w.empty() && toupper_utf32((uint32_t)w[0]) != (uint32_t)w[0];
 }
@@ -168,7 +168,7 @@ void TxMorph::expand(const set<string> &src, set<string> &dst) {
             continue;
         const bool bCapital = IsMorphAlphabetCapital(w, m_Lang);   //-- an uppercase letter of the morphology alphabet
         try {
-            if (!pLemmatizer->CreateParadigmCollectionUtf8(false, w, true, Paradigms))
+            if (!pLemmatizer->CreateParadigmCollection(false, w, true, Paradigms))
                 continue;   //-- a character outside the alphabet of the morphology
         }
         catch (...) {
@@ -180,11 +180,11 @@ void TxMorph::expand(const set<string> &src, set<string> &dst) {
             const CFormInfo& F = *pi;
             //  print all forms of one paradigm
             for (int j = 0; j < F.GetCount(); j++) {
-                string form = F.GetWordFormUtf8(j);
-                MakeLowerUtf8(form);
+                string form = F.GetWordForm(j);
+                MakeLower(form);
                 // set the case of the first letter of "form" equal to the case of the first letter of "*w"
                 if (bCapital)
-                    form = UpperFirstLetterUtf8(form);
+                    form = UpperFirstLetter(form);
                 dst.insert(form);
             }
         }
@@ -246,9 +246,9 @@ void TxCase::expand(const set<string> &src, set<string> &dst) {
             continue;
         }
 
-        if (FirstLetterIsLowerUtf8(q)) {
+        if (FirstLetterIsLower(q)) {
             //-- ab->Ab, aB->AB
-            dst.insert(UpperFirstLetterUtf8(q));
+            dst.insert(UpperFirstLetter(q));
         } else {
             string lwr = q;
             ddcMakeLower(lwr, m_Lang);
@@ -533,7 +533,7 @@ void parseTermExpanderSpec(const string &spec, string &txclass, string &txlabel,
 CTermExpander *newTermExpander(const string &class_, const string &label, const string &param) {
     string cls(class_);
     Trim(cls);
-    EngMakeLower(cls); //-- class-names are all ASCII, so this is safe(-ish)
+    AsciiMakeLower(cls); //-- class-names are all ASCII, so this is safe(-ish)
     //cls = stolower(cls);
     if (cls.empty() || cls=="id" || cls=="null")  { return new TxId(label,param); }
     else if (cls=="chain")                        { return new TxChain(label,param); }

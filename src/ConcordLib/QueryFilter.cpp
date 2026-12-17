@@ -167,7 +167,7 @@ string CQFSort::toString(void)
 {
     string os("#");
     os += HitSortEnumStrings[m_Filter.m_FilterType];
-    EngMakeUpper(os);
+    AsciiMakeUpper(os);
 
     string as("");
     if (!m_arg0.empty()) {
@@ -296,7 +296,7 @@ string CQFBiblSort::toString(void)
 {
     string os("#");
     os += HitSortEnumStrings[m_Filter.m_FilterType];
-    EngMakeUpper(os);
+    AsciiMakeUpper(os);
     os += string("['") + escapeChars(m_arg0,"\\'") + "',";
 
     if (!m_arg1.empty() || !m_arg2.empty()) {
@@ -344,7 +344,7 @@ string CQFContextSort::toString(void)
 {
     string os("#");
     os += HitSortEnumStrings[m_Filter.m_FilterType];
-    EngMakeUpper(os);
+    AsciiMakeUpper(os);
 
     //if (!m_arg0.empty() || m_Filter.m_ContextOffset!=0 || !m_arg1.empty() || !m_arg2.empty()) {...}
     os += string("[") + argString(m_arg0);
@@ -593,7 +593,7 @@ bool CQFPrune::Compile(CQueryCompiler *compiler, CQueryOptions *options)
 string CQFPrune::toString()
 {
     string s = Format("#%s[%zd", HitSortEnumStrings[m_Filter.m_FilterType], m_limit);
-    EngMakeUpper(s);
+    AsciiMakeUpper(s);
     if (m_keys && !m_keys->empty()) {
         s.push_back(',');
         s += m_keys->toString();

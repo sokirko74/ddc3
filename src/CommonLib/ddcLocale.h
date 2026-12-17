@@ -14,7 +14,7 @@
 
 #include <locale.h>
 #include <string>
-#include "nlp_base/common/utilit.h"   // MorphLanguageEnum, MakeUpperUtf8()
+#include "nlp_base/common/utilit.h"   // MorphLanguageEnum, MakeUpper()
 
 // sentinel indicating whether current process has initialized the locale
 extern bool ddcLocaleInitialized;
@@ -42,7 +42,7 @@ std::string stoupper(const std::string &s);
 // convert a std::string to lower-case according to current locale (implicit conversion to and from string)
 std::string stolower(const std::string &s);
 
-// ddc case conversion of a utf-8 word in the corpus language (nlp_base MakeUpperUtf8()/MakeLowerUtf8(), Unicode;
+// ddc case conversion of a utf-8 word in the corpus language (nlp_base MakeUpper()/MakeLower(), Unicode;
 // the language is not used)
 std::string& ddcMakeUpper(std::string& word, MorphLanguageEnum langua);
 std::string& ddcMakeLower(std::string& word, MorphLanguageEnum langua);

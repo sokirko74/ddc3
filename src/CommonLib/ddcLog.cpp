@@ -50,7 +50,7 @@ DDCLogLevel GetLogLevel(const std::string& Name)
 {
     string s(Name);
     Trim(s);
-    EngMakeLower(s);
+    AsciiMakeLower(s);
 
     if (s=="silent" || s=="none" || s=="no" || s=="off")
         return ddcLLSilent;

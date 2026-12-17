@@ -2262,7 +2262,7 @@ CConcSession::GetOccurrences(const string &Query, int ContextSize, SaveTriggerTy
 //----------------------------------------------------------------------
 DDCFormatTypeEnum CConcSession::GetResultFormatByString(const string &ResultTypeStr) {
     string q = ResultTypeStr;
-    EngMakeUpper(q);
+    AsciiMakeUpper(q);
     if (q == "JSON") return DDC_ResultJson;
     else if (q == "HTML") return DDC_ResultHTML;
     else if (q == "DOCIDS") return DDC_ResultDocIds;

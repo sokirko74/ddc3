@@ -87,7 +87,7 @@ string FileBasename (const string& FileName)
 bool IsGzFile (const string& FileName)
 {
     string ext = FileExtension(FileName);
-    EngMakeLower(ext);
+    AsciiMakeLower(ext);
     return ext == ".gz";
 }
 
@@ -99,7 +99,7 @@ string StripGzExtension (const string& FileName)
 bool IsHtmlFile (const string& FileName)
 {
     string ext = FileExtension(StripGzExtension(FileName));
-    EngMakeLower(ext);
+    AsciiMakeLower(ext);
     return (ext == ".htm"
             || ext == ".html"
             || ext == ".shtml"
@@ -109,7 +109,7 @@ bool IsHtmlFile (const string& FileName)
 bool IsTableFile (const string& FileName)
 {
     string ext = FileExtension(FileName);
-    EngMakeLower(ext);
+    AsciiMakeLower(ext);
     return (ext == ".tab"
             || ext == ".tbl"
             || ext == ".table"
@@ -119,7 +119,7 @@ bool IsTableFile (const string& FileName)
 bool IsJsonFile (const string& FileName)
 {
     string ext = FileExtension(FileName);
-    EngMakeLower(ext);
+    AsciiMakeLower(ext);
     return (ext == ".json"
             || ext == ".jsn"
             || ext == ".js"
