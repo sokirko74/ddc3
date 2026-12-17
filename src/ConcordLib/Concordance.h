@@ -104,8 +104,6 @@ typedef std::set<CFileNo> CMaskedFileSet;
 class CConcordance : public CStringIndexator, public CHitBorders, public CSourceFileHolder {
 
 
-    // a table of character properties for regular expressions which depend on CConcIndexator::m_Language
-    std::vector<BYTE> m_PcreCharacterTables;
 
     // if m_bDwdsCorpusInterface is on, the program outputs results in DWDS format
     bool m_bDwdsCorpusInterface;
@@ -314,7 +312,7 @@ public:
 
     // return default pcre regex options
     RML_RE::Options GetRegexOptions() const {
-        return RML_RE::Options(true, NULL);   //-- ddc3 is always utf8
+        return RML_RE::Options(true);   //-- ddc3 is always utf8
     };
 
     // return true, if DDC outputs results in DWDS format

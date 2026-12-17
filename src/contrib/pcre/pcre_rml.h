@@ -5,13 +5,9 @@
 #define PCRE2_CODE_UNIT_WIDTH 8
 #endif
 #include <pcre2.h>
-#include "nlp_base/common/utilit.h"
 #include "../../CommonLib/ddcUtil.h"
 #include <cstring>
-
-// Build PCRE2 character tables for a single-byte encoding of language Langua.
-// The resulting vector must outlive every RML_RE compiled with it.
-extern void RmlPcreMakeTables(std::vector<BYTE>& character_table, MorphLanguageEnum Langua);
+#include <string>
 
 // Pre-compiled regular expression (thin wrapper around PCRE2).
 // A compiled RML_RE is safe for concurrent matching by multiple threads.
@@ -20,14 +16,13 @@ public:
     class Options {
     public:
         uint32_t    flags_;         // PCRE2 compile options
-        const BYTE* tableptr_;      // character tables (external, single-byte mode only)
         uint32_t    match_limit_;   // PCRE2 match limit (0: library default)
 
-        Options(void) : flags_(0), tableptr_(NULL), match_limit_(0) {};
+        Options(void) : flags_(0), match_limit_(0) {};
 
         // utf8: compile in UTF-8 mode (implies PCRE2_UCP, so e.g. [[:upper:]] matches non-ASCII letters)
-        Options(bool utf8, const BYTE *tableptr=NULL)
-            : flags_(utf8 ? (PCRE2_UTF|PCRE2_UCP) : 0), tableptr_(tableptr), match_limit_(0)
+        explicit Options(bool utf8)
+            : flags_(utf8 ? (PCRE2_UTF|PCRE2_UCP) : 0), match_limit_(0)
         {};
 
         bool utf8() const { return (flags_ & PCRE2_UTF) != 0; };
@@ -60,14 +55,6 @@ public:
         : opts_(opts), re_(NULL)
     { Init(pat); };
 
-    //-- used by legacy ddc code (e.g. by MorphoWizard::find_lemm in MorphWizardLib/wizard.cpp)
-    RML_RE(const std::string& pat, const std::vector<BYTE>& RegExpTables)
-        : re_(NULL)
-    {
-        opts_.tableptr_ = RegExpTables.data();
-        Init(pat);
-    };
-
     RML_RE(const RML_RE& re)
         : opts_(re.opts_), re_(NULL)
     { Init(re.pattern_); };
@@ -82,14 +69,14 @@ public:
         return *this;
     };
 
-    // clears pattern and compiled regexes; but leaves options and table pointer in place
+    // clears pattern and compiled regexes; but leaves options in place
     void clear();
 
     ~RML_RE() { clear(); }
 
     const std::string& pattern() const { return pattern_; }
 
-    // Re-compile the regex with a new pattern but same options and table pointer
+    // Re-compile the regex with a new pattern but same options
     void pattern(const std::string &pattern) { clear(); Init(pattern); }
 
     // If RE could not be created properly, returns an error string, else the empty string.

@@ -1,89 +1,8 @@
 #include "pcre_rml.h"
 #include <pthread.h>
 #include <cassert>
-#include <cctype>
 
 using namespace std;
-
-/*======================================================================
- * Character tables
- *
- * Layout of PCRE2 character tables (see pcre2_internal.h / pcre2_maketables.c):
- *   lcc    [256]  lower-casing table
- *   fcc    [256]  case-flipping table
- *   cbits  [320]  bitmaps for character classes
- *   ctypes [256]  character type bits
- */
-
-/* Offsets for the bitmap tables in cbits. */
-#define cbit_space     0      /* [:space:] or \s */
-#define cbit_xdigit   32      /* [:xdigit:] */
-#define cbit_digit    64      /* [:digit:] or \d */
-#define cbit_upper    96      /* [:upper:] */
-#define cbit_lower   128      /* [:lower:] */
-#define cbit_word    160      /* [:word:] or \w */
-#define cbit_graph   192      /* [:graph:] */
-#define cbit_print   224      /* [:print:] */
-#define cbit_punct   256      /* [:punct:] */
-#define cbit_cntrl   288      /* [:cntrl:] */
-#define cbit_length  320      /* Length of the cbits table */
-
-#define lcc_offset      0
-#define fcc_offset    256
-#define cbits_offset  512
-#define ctypes_offset (cbits_offset + cbit_length)
-#define tables_length (ctypes_offset + 256)
-
-void RmlPcreMakeTables(vector<BYTE>& table, MorphLanguageEnum Langua)
-{
-    // Start from the default ("C" locale) tables: this keeps the ctypes
-    // section (whose bit layout is internal to PCRE2) exactly as PCRE2 expects.
-    const uint8_t *deflt = pcre2_maketables(NULL);
-    table.assign(deflt, deflt + tables_length);
-    pcre2_maketables_free(NULL, deflt);
-
-    /* lower-casing table */
-    for (size_t i = 0; i < 256; i++)
-        if (is_upper_alpha(i, Langua))
-            table[lcc_offset+i] = ReverseChar(i, Langua);
-
-    /* case-flipping table */
-    for (size_t i = 0; i < 256; i++)
-        table[fcc_offset+i] = ReverseChar(i, Langua);
-
-    /* character class bitmaps */
-    const size_t start = cbits_offset;
-    for (size_t i=0; i < cbit_length; i++)
-        table[start+i] = 0;
-
-    for (size_t i = 0; i < 256; i++)
-    {
-        if (isdigit(i))
-        {
-            table[start+cbit_digit  + i/8] |= 1 << (i&7);
-            table[start+cbit_word   + i/8] |= 1 << (i&7);
-        }
-
-        if (is_upper_alpha(i, Langua))
-        {
-            table[start+cbit_upper  + i/8] |= 1 << (i&7);
-            table[start+cbit_word   + i/8] |= 1 << (i&7);
-        }
-
-        if (is_lower_alpha(i, Langua))
-        {
-            table[start+cbit_lower  + i/8] |= 1 << (i&7);
-            table[start+cbit_word   + i/8] |= 1 << (i&7);
-        }
-        if (i == '_')   table[start+cbit_word   + i/8] |= 1 << (i&7);
-        if (isspace(i)) table[start+cbit_space  + i/8] |= 1 << (i&7);
-        if (isxdigit(i))table[start+cbit_xdigit + i/8] |= 1 << (i&7);
-        if (is_alpha(i, Langua) ||ispunct(i)) table[start+cbit_graph  + i/8] |= 1 << (i&7);
-        if (is_alpha(i, Langua) ||isprint(i)) table[start+cbit_print  + i/8] |= 1 << (i&7);
-        if (ispunct(i)) table[start+cbit_punct  + i/8] |= 1 << (i&7);
-        if (iscntrl(i)) table[start+cbit_cntrl  + i/8] |= 1 << (i&7);
-    }
-}
 
 /*======================================================================
  * Per-thread match data
@@ -130,18 +49,10 @@ void RML_RE::Init(const string& pattern)
     re_      = NULL;
     error_.clear();
 
-    pcre2_compile_context *ccontext = NULL;
-    if (opts_.tableptr_ != NULL) {
-        ccontext = pcre2_compile_context_create(NULL);
-        pcre2_set_character_tables(ccontext, opts_.tableptr_);
-    }
-
     int errcode;
     PCRE2_SIZE erroffset;
     re_ = pcre2_compile((PCRE2_SPTR)pattern_.data(), pattern_.size(), opts_.flags_,
-                        &errcode, &erroffset, ccontext);
-    if (ccontext != NULL)
-        pcre2_compile_context_free(ccontext);
+                        &errcode, &erroffset, NULL);
 
     if (re_ == NULL) {
         PCRE2_UCHAR buf[256];
