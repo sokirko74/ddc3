@@ -3,19 +3,20 @@
 
 using namespace std;
 
-vector<string> GetGramInfosFromWord(const char *GraLine, MorphLanguageEnum Langua, bool bCapital) {
+// WordUtf8 is a word of the alphabet of the morphology
+vector<string> GetGramInfosFromWord(const string& WordUtf8, MorphLanguageEnum Langua) {
 
     const CLemmatizer *Lemmatizer = GetLemmatizerByLanguage(Langua);
     if (!Lemmatizer) return vector<string>();
 
     const CAgramtab *A = GetGramtabByLanguage(Langua);
+    const bool bCapital = IsMorphAlphabetCapital(WordUtf8, Langua);
 
     //-- "<common ancode or ??><form ancodes>;" for each homonym (formerly CLemmatizer::GetAllAncodesQuick())
     string Codes;
     {
-        string Word = GraLine;
         vector<CFormInfo> Paradigms;
-        Lemmatizer->CreateParadigmCollection(false, Word, bCapital, true, Paradigms, false);
+        Lemmatizer->CreateParadigmCollectionUtf8(false, WordUtf8, true, Paradigms, false);
         for (const CFormInfo& F : Paradigms) {
             string Common = F.GetCommonAncode();
             Codes += Common.empty() ? string("??") : Common.substr(0, 2);
@@ -104,12 +105,8 @@ bool CreateMorphIndex(const CStringIndexator* indexator, string path, MorphLangu
             ddcLogDebug(Format("%zi/%zi (%zi/%zi)", i, CountOfTokens, OccursCount, 3 * maxTokenCountInOnePeriod));
 
         const char *sTokenUtf8 = pTokensIndexSet->GetIndexItemStr(pTokensIndexSet->m_Index[i]);
-        string Token;   //-- single-byte (cp1251/cp1252) for the morphology
-        if (MorphUtf8ToSingleByte(language, sTokenUtf8, Token) && !Token.empty()
-            && CheckLanguageSingleByte(Token.c_str(), language)) {
-            const char *sToken = Token.c_str();
-            vector<string> TokenProperties = GetGramInfosFromWord(sToken, language,
-                                                                  is_upper_alpha((BYTE) sToken[0], language));
+        if (*sTokenUtf8 && IsMorphAlphabetWord(sTokenUtf8, language)) {
+            vector<string> TokenProperties = GetGramInfosFromWord(sTokenUtf8, language);
 
             if (!TokenProperties.empty()) {
                 string GramInfoStr = GetIndexItemSetByVectorString(TokenProperties, false);

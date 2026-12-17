@@ -8,49 +8,49 @@ using namespace std;
 
 const int ParagigmGroupsCount = 45;
 const string  ParagigmGroups [ParagigmGroupsCount] = {
-    "\xcf \xe5\xe4,\xec\xf0",
-    "\xcf \xe5\xe4,\xe6\xf0",
-    "\xcf \xe5\xe4,\xf1\xf0",
-    "\xcf \xec\xed",
-    "\xcf \xf1\xf0\xe0\xe2\xed",
-    "\xd1 \xe5\xe4",
-    "\xd1 \xec\xed",
-    "\xc3 \xed\xf1\xf2",
-    "\xc3 \xef\xf0\xf8",
-    "\xc3 \xe1\xf3\xe4",
-    "\xc3 \xef\xe2\xeb",
-    "\xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5 \xed\xf1\xf2,\xec\xf0,\xf1\xf2\xf0",
-    "\xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5 \xed\xf1\xf2,\xe6\xf0,\xf1\xf2\xf0",
-    "\xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5 \xed\xf1\xf2,\xf1\xf0,\xf1\xf2\xf0",
-    "\xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5 \xed\xf1\xf2,\xec\xed,\xf1\xf2\xf0",
-    "\xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5 \xef\xf0\xf8,\xec\xf0,\xf1\xf2\xf0",
-    "\xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5 \xef\xf0\xf8,\xe6\xf0,\xf1\xf2\xf0",
-    "\xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5 \xef\xf0\xf8,\xf1\xf0,\xf1\xf2\xf0",
-    "\xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5 \xef\xf0\xf8,\xec\xed,\xf1\xf2\xf0",
-    "\xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5 \xed\xf1\xf2,\xec\xf0,\xe4\xf1\xf2",
-    "\xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5 \xed\xf1\xf2,\xe6\xf0,\xe4\xf1\xf2",
-    "\xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5 \xed\xf1\xf2,\xf1\xf0,\xe4\xf1\xf2",
-    "\xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5 \xed\xf1\xf2,\xec\xed,\xe4\xf1\xf2",
-    "\xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5 \xef\xf0\xf8,\xec\xf0,\xe4\xf1\xf2",
-    "\xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5 \xef\xf0\xf8,\xe6\xf0,\xe4\xf1\xf2",
-    "\xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5 \xef\xf0\xf8,\xf1\xf0,\xe4\xf1\xf2",
-    "\xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5 \xef\xf0\xf8,\xec\xed,\xe4\xf1\xf2",
-    "\xd7\xc8\xd1\xcb \xec\xf0",
-    "\xd7\xc8\xd1\xcb \xe6\xf0",
-    "\xd7\xc8\xd1\xcb \xf1\xf0",
-    "\xd7\xc8\xd1\xcb-\xcf \xe5\xe4,\xec\xf0",
-    "\xd7\xc8\xd1\xcb-\xcf \xe5\xe4,\xe6\xf0",
-    "\xd7\xc8\xd1\xcb-\xcf \xe5\xe4,\xf1\xf0",
-    "\xd7\xc8\xd1\xcb-\xcf \xec\xed",
-    "\xcc\xd1-\xcf \xe5\xe4,\xec\xf0",
-    "\xcc\xd1-\xcf \xe5\xe4,\xe6\xf0",
-    "\xcc\xd1-\xcf \xe5\xe4,\xf1\xf0",
-    "\xcc\xd1-\xcf \xec\xed",
-    "\xcc\xd1 \xe5\xe4",
-    "\xcc\xd1 \xec\xed",
-    "\xcc\xd1 \xe5\xe4,\xec\xf0",
-    "\xcc\xd1 \xe5\xe4,\xe6\xf0",
-    "\xcc\xd1 \xe5\xe4,\xf1\xf0",
+    "П ед,мр",
+    "П ед,жр",
+    "П ед,ср",
+    "П мн",
+    "П сравн",
+    "С ед",
+    "С мн",
+    "Г нст",
+    "Г прш",
+    "Г буд",
+    "Г пвл",
+    "ПРИЧАСТИЕ нст,мр,стр",
+    "ПРИЧАСТИЕ нст,жр,стр",
+    "ПРИЧАСТИЕ нст,ср,стр",
+    "ПРИЧАСТИЕ нст,мн,стр",
+    "ПРИЧАСТИЕ прш,мр,стр",
+    "ПРИЧАСТИЕ прш,жр,стр",
+    "ПРИЧАСТИЕ прш,ср,стр",
+    "ПРИЧАСТИЕ прш,мн,стр",
+    "ПРИЧАСТИЕ нст,мр,дст",
+    "ПРИЧАСТИЕ нст,жр,дст",
+    "ПРИЧАСТИЕ нст,ср,дст",
+    "ПРИЧАСТИЕ нст,мн,дст",
+    "ПРИЧАСТИЕ прш,мр,дст",
+    "ПРИЧАСТИЕ прш,жр,дст",
+    "ПРИЧАСТИЕ прш,ср,дст",
+    "ПРИЧАСТИЕ прш,мн,дст",
+    "ЧИСЛ мр",
+    "ЧИСЛ жр",
+    "ЧИСЛ ср",
+    "ЧИСЛ-П ед,мр",
+    "ЧИСЛ-П ед,жр",
+    "ЧИСЛ-П ед,ср",
+    "ЧИСЛ-П мн",
+    "МС-П ед,мр",
+    "МС-П ед,жр",
+    "МС-П ед,ср",
+    "МС-П мн",
+    "МС ед",
+    "МС мн",
+    "МС ед,мр",
+    "МС ед,жр",
+    "МС ед,ср",
     "VBE sg",
     "VBE pl"
 };
@@ -99,7 +99,7 @@ string GetStringByParadigm (const CFormInfo*  piParadigm, MorphLanguageEnum Lang
     };
 
     Result += "</TD><TD>";  
-    Result +=  piParadigm->GetWordForm(0);
+    Result +=  piParadigm->GetWordFormUtf8(0);
     Result += "</TD><TD>";  
     string GramInfo;
     try
@@ -117,26 +117,16 @@ string GetStringByParadigm (const CFormInfo*  piParadigm, MorphLanguageEnum Lang
 
     if (!piParadigm->m_bFound)
     {
-        Result += piParadigm->GetSrcNorm();
+        Result += piParadigm->GetSrcNormUtf8();
     }
     Result += "</TD></TR>"; 
     return Result;
 }
 
 
-inline  bool IsUpper(int x, MorphLanguageEnum Langua)     
-{
-    return is_upper_alpha(x, Langua);
-};
-
-
-
 bool GetParadigmCollection(string WordFormUtf8, vector<CFormInfo>&  Paradigms, MorphLanguageEnum Langua)
 {
-    string WordForm;   //-- single-byte for the morphology
-    if (!MorphUtf8ToSingleByte(Langua, WordFormUtf8, WordForm))
-        return false;
-    if (WordForm.length() == 0) 
+    if (WordFormUtf8.empty())
     {
         return false;
     };
@@ -144,7 +134,8 @@ bool GetParadigmCollection(string WordFormUtf8, vector<CFormInfo>&  Paradigms, M
     try 
     {
         if (GetLemmatizerByLanguage(Langua) == 0) return false;
-        GetLemmatizerByLanguage(Langua)->CreateParadigmCollection(false, WordForm, IsUpper((unsigned char)WordForm[0], Langua), true, Paradigms);
+        if (!GetLemmatizerByLanguage(Langua)->CreateParadigmCollectionUtf8(false, WordFormUtf8, true, Paradigms))
+            return false;   //-- a character outside the alphabet of the morphology
     }
     catch (...)
     {
@@ -239,35 +230,35 @@ vector<CFormGroup> GetParadigmByGroups (const vector<CFormAndGrammems>& Forms, M
 string GetInterfacePOS (string POS)
 {
     Trim(POS);
-    if (POS == "\xc3") return "\xcb\xc8\xd7\xcd\xc0\xdf \xd4\xce\xd0\xcc\xc0";
-    if (POS == "\xd1") return "\xd1\xd3\xd9\xc5\xd1\xd2\xc2\xc8\xd2\xc5\xcb\xdc\xcd\xce\xc5";
-    if (POS == "\xcf") return "\xcf\xd0\xc8\xcb\xc0\xc3\xc0\xd2\xc5\xcb\xdc\xcd\xce\xc5";
-    if (POS == "\xcc\xd1") return "\xcc\xc5\xd1\xd2\xce\xc8\xcc\xc5\xcd\xc8\xc5";
-    if (POS == "\xcc\xd1-\xcf") return "\xcc\xc5\xd1\xd2\xce\xc8\xcc\xc5\xcd\xc8\xc5-\xcf\xd0\xc8\xcb\xc0\xc3\xc0\xd2\xc5\xcb\xdc\xcd\xce\xc5";
-    if (POS == "\xcc\xd1-\xcf\xd0\xc5\xc4\xca") return "\xcc\xc5\xd1\xd2\xce\xc8\xcc\xc5\xcd\xc8\xc5-\xcf\xd0\xc5\xc4\xc8\xca\xc0\xd2\xc8\xc2";
-    if (POS == "\xd7\xc8\xd1\xcb") return "\xd7\xc8\xd1\xcb\xc8\xd2\xc5\xcb\xdc\xcd\xce\xc5";
-    if (POS == "\xd7\xc8\xd1\xcb-\xcf") return "\xcf\xce\xd0\xdf\xc4\xca\xce\xc2\xce\xc5 \xd7\xc8\xd1\xcb\xc8\xd2\xc5\xcb\xdc\xcd\xce\xc5";
-    if (POS == "\xcd") return "\xcd\xc0\xd0\xc5\xd7\xc8\xc5";
-    if (POS == "\xcf\xd0\xc5\xc4\xca") return "\xcf\xd0\xc5\xc4\xc8\xca\xc0\xd2\xc8\xc2";
-    if (POS == "\xcf\xd0\xc5\xc4\xcb") return "\xcf\xd0\xc5\xc4\xcb\xce\xc3";
-    if (POS == "\xcc\xc5\xc6\xc4") return "\xcc\xc5\xc6\xc4\xce\xcc\xc5\xd2\xc8\xc5";
-    if (POS == "\xc2\xc2\xce\xc4\xcd") return "\xc2\xc2\xce\xc4\xcd\xce\xc5 \xd1\xcb\xce\xc2\xce";
-    if (POS == "\xd7\xc0\xd1\xd2") return "\xd7\xc0\xd1\xd2\xc8\xd6\xc0";
-    if (POS == "\xca\xd0_\xcf\xd0\xc8\xcb") return "\xca\xd0\xc0\xd2\xca\xce\xc5 \xcf\xd0\xc8\xcb\xc0\xc3\xc0\xd2\xc5\xcb\xdc\xcd\xce\xc5";
-    if (POS == "\xca\xd0_\xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5") return "\xca\xd0\xc0\xd2\xca\xce\xc5 \xcf\xd0\xc8\xd7\xc0\xd1\xd2\xc8\xc5";
+    if (POS == "Г") return "ЛИЧНАЯ ФОРМА";
+    if (POS == "С") return "СУЩЕСТВИТЕЛЬНОЕ";
+    if (POS == "П") return "ПРИЛАГАТЕЛЬНОЕ";
+    if (POS == "МС") return "МЕСТОИМЕНИЕ";
+    if (POS == "МС-П") return "МЕСТОИМЕНИЕ-ПРИЛАГАТЕЛЬНОЕ";
+    if (POS == "МС-ПРЕДК") return "МЕСТОИМЕНИЕ-ПРЕДИКАТИВ";
+    if (POS == "ЧИСЛ") return "ЧИСЛИТЕЛЬНОЕ";
+    if (POS == "ЧИСЛ-П") return "ПОРЯДКОВОЕ ЧИСЛИТЕЛЬНОЕ";
+    if (POS == "Н") return "НАРЕЧИЕ";
+    if (POS == "ПРЕДК") return "ПРЕДИКАТИВ";
+    if (POS == "ПРЕДЛ") return "ПРЕДЛОГ";
+    if (POS == "МЕЖД") return "МЕЖДОМЕТИЕ";
+    if (POS == "ВВОДН") return "ВВОДНОЕ СЛОВО";
+    if (POS == "ЧАСТ") return "ЧАСТИЦА";
+    if (POS == "КР_ПРИЛ") return "КРАТКОЕ ПРИЛАГАТЕЛЬНОЕ";
+    if (POS == "КР_ПРИЧАСТИЕ") return "КРАТКОЕ ПРИЧАСТИЕ";
     return POS;
 };
 
 
 string GetParadigmFromDictionary (CFormInfo* piParadigm, MorphLanguageEnum Langua)
 {
-    // �������� ����� ����
+    // получаем часть речи
     string Result;
     const CAgramtab* pGramtab = GetGramtabByLanguage(Langua);
 
 
         
-    // �������� ��� ����� � �������� � ������ FormAndGrammems
+    // получаем все формы и граммемы в массив FormAndGrammems
     vector<CFormAndGrammems> FormAndGrammems;
     for (int j = 0; j < piParadigm->GetCount(); j++)
     {
@@ -275,16 +266,21 @@ string GetParadigmFromDictionary (CFormInfo* piParadigm, MorphLanguageEnum Langu
         for (long i=0; i < GramInfo.length(); i+=2)
         {
             CFormAndGrammems F;
-            F.m_Form = piParadigm->GetWordForm(j);
-            BYTE AccentedCharNo = piParadigm->GetAccentedVowel(j);
-            if (AccentedCharNo != 255)
-                F.m_Form.insert(AccentedCharNo+1, "'");
+            F.m_Form = piParadigm->GetWordFormUtf8(j);
+            BYTE AccentedCharNo = piParadigm->GetAccentedVowel(j);   //-- the number of the character
+            if (AccentedCharNo != 255) {
+                wstring w = utf8_to_wstring(F.m_Form);
+                if (AccentedCharNo < w.length()) {
+                    w.insert(AccentedCharNo+1, L"'");
+                    F.m_Form = wstring_to_utf8(w);
+                }
+            }
             F.m_Grammems = pGramtab->GetAllGrammems(GramInfo.substr(i,2).c_str());
             BYTE POS = pGramtab->GetPartOfSpeech(GramInfo.substr(i,2).c_str());
             F.m_POS  = pGramtab->GetPartOfSpeechStr(GetWidePOS(POS, F.m_Grammems, Langua));
 
-            // ��� ����������
-            if  (F.m_POS == "\xc8\xcd\xd4\xc8\xcd\xc8\xd2\xc8\xc2")
+            // для сортировки
+            if  (F.m_POS == "ИНФИНИТИВ")
                 F.m_POS.insert(0, " ");
                           
 
@@ -305,9 +301,9 @@ string GetParadigmFromDictionary (CFormInfo* piParadigm, MorphLanguageEnum Langu
 
         Result += "<TABLE BORDER=5>";
         Result +=  "<TR><TD><B>";
-        // �������� ����� ����
+        // печатаем Часть речи
         Result += GetInterfacePOS(FormAndGrammems[FormNo].m_POS);
-        // �������� ����� ��������
+        // печатаем общие граммемы
         Result += " ";
         if (CommonGrammems > 0)
             Result += pGramtab->GrammemsToStr( CommonGrammems );
@@ -315,7 +311,7 @@ string GetParadigmFromDictionary (CFormInfo* piParadigm, MorphLanguageEnum Langu
 
                 
 
-        // �������������
+        // распечатываем
         for (int j = 0; j < FormGroups.size(); j++)
         {
             Result += "<TR><TD><B>";
@@ -328,7 +324,7 @@ string GetParadigmFromDictionary (CFormInfo* piParadigm, MorphLanguageEnum Langu
                 Result += "<TR><TD>&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp&nbsp";
                 Result += F.m_Form;
                 Result += "</TD><TD><B>";
-                // �������� ������ �� ��������, ������� �� ����� � �����  �����������
+                // печатаем только те граммемы, которые не вошли в общее  пересечение
                 Result += pGramtab->GrammemsToStr( F.m_Grammems & (~(FormGroups[j].m_IntersectGrammems)) & ~CommonGrammems );
                 if (Result[Result.length() - 1] == ',') Result[Result.length() - 1] = ' ';
                 Result += "\n";
@@ -363,7 +359,7 @@ string Lemmatize(string WordForm, MorphLanguageEnum Langua, int& LemmasCount)
             strResult += GetStringByParadigm(& (Paradigms[i]), Langua);
         };
         strResult += "</TABLE>";
-        return MorphSingleByteToUtf8(Langua, strResult);
+        return strResult;
     }
     else
     {
@@ -383,5 +379,5 @@ string GetParadigm(string WordForm, int LemmaNo, MorphLanguageEnum Langua)
     {
         return "Not found";
     };
-    return  MorphSingleByteToUtf8(Langua, GetParadigmFromDictionary(&piParadigmCollection[LemmaNo], Langua));
+    return  GetParadigmFromDictionary(&piParadigmCollection[LemmaNo], Langua);
 }

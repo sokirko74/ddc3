@@ -132,6 +132,23 @@ void TxLang::setLanguage(const string &lang) {
 }
 
 //======================================================================
+// utf-8 helpers
+
+// the first character in upper case
+static string UpperFirstLetterUtf8(const string& s) {
+    wstring w = utf8_to_wstring(s);
+    if (w.empty()) return s;
+    w[0] = (wchar_t)toupper_utf32((uint32_t)w[0]);
+    return wstring_to_utf8(w);
+}
+
+// the first character is a lowercase letter
+static bool FirstLetterIsLowerUtf8(const string& s) {
+    wstring w = utf8_to_wstring(s);
+    return !w.empty() && toupper_utf32((uint32_t)w[0]) != (uint32_t)w[0];
+}
+
+//======================================================================
 // TxMorph
 
 //--------------------------------------------------------------
@@ -147,13 +164,12 @@ void TxMorph::expand(const set<string> &src, set<string> &dst) {
     for (set<string>::const_iterator si = src.begin(); si != src.end(); si++) {
         const string& w = *si;
         vector<CFormInfo> Paradigms;
-
-        string w_;
-        if (!MorphUtf8ToSingleByte(m_Lang, w, w_) || w_.empty())
+        if (w.empty())
             continue;
-        const bool bCapital = is_upper_alpha((BYTE)w_[0],m_Lang);
+        const bool bCapital = IsMorphAlphabetCapital(w, m_Lang);   //-- an uppercase letter of the morphology alphabet
         try {
-            pLemmatizer->CreateParadigmCollection(false, w_, bCapital, true, Paradigms);
+            if (!pLemmatizer->CreateParadigmCollectionUtf8(false, w, true, Paradigms))
+                continue;   //-- a character outside the alphabet of the morphology
         }
         catch (...) {
             throw CDDCExpc(errProcessMorphology, Format("TxMorph::expand(): morphology crashed for `%s'", w.c_str()));
@@ -164,14 +180,12 @@ void TxMorph::expand(const set<string> &src, set<string> &dst) {
             const CFormInfo& F = *pi;
             //  print all forms of one paradigm
             for (int j = 0; j < F.GetCount(); j++) {
-                string form = F.GetWordForm(j);
-                RmlMakeLower(form, m_Lang);   //-- single-byte here
-                // set 'register' (i.e. letter-case) of the first char of "form" equal to the 'register' of "*w"
-                if (bCapital) {
-                    // make the first word upper-case (ugly hack)
-                    form[0] = ReverseChar((BYTE)form[0], m_Lang);
-                }
-                dst.insert(MorphSingleByteToUtf8(m_Lang, form));
+                string form = F.GetWordFormUtf8(j);
+                MakeLowerUtf8(form);
+                // set the case of the first letter of "form" equal to the case of the first letter of "*w"
+                if (bCapital)
+                    form = UpperFirstLetterUtf8(form);
+                dst.insert(form);
             }
         }
     }
@@ -232,11 +246,9 @@ void TxCase::expand(const set<string> &src, set<string> &dst) {
             continue;
         }
 
-        //-- old conversion using local tables
-        if (is_lower_alpha((BYTE)q[0],  m_Lang)) {
-            string upp = q;
-            upp[0] = ReverseChar((BYTE)upp[0], m_Lang);
-            dst.insert(upp);
+        if (FirstLetterIsLowerUtf8(q)) {
+            //-- ab->Ab, aB->AB
+            dst.insert(UpperFirstLetterUtf8(q));
         } else {
             string lwr = q;
             ddcMakeLower(lwr, m_Lang);

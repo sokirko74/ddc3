@@ -33,10 +33,7 @@ bool DumpFreqOrPositions(const CConcHolder& R, string IndexName, bool bDumpPosit
 
         if (langua != morphUnknown)
         {
-            {
-                string sb;
-                if (!MorphUtf8ToSingleByte(langua, s, sb) || !CheckLanguageSingleByte(sb.c_str(), langua)) continue;
-            }
+            if (!IsMorphAlphabetWord(s, langua)) continue;
         };
 
         vector<CTokenNo> Occurs;

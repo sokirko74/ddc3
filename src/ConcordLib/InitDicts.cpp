@@ -16,15 +16,6 @@ CGerGramTab *gerGramTab = 0;
 // global mutex for non-thread-safe curl operations (global init, lru-cached proxy)
 pthread_mutex_t ddcMorphMutex = PTHREAD_MUTEX_INITIALIZER;
 
-bool MorphUtf8ToSingleByte(MorphLanguageEnum Langua, const string& utf8, string& out) {
-    out = convert_from_utf8(utf8.c_str(), Langua);
-    return convert_to_utf8(out, Langua) == utf8;   //-- false if some characters do not exist in cp1251/cp1252
-}
-
-string MorphSingleByteToUtf8(MorphLanguageEnum Langua, const string& s) {
-    return convert_to_utf8(s, Langua);
-}
-
 template<class T, class Y>
 void InitMorphologySystem(T *&Lemmatizer, Y *&Gramtab) {
     pthread_mutex_lock(&ddcMorphMutex);

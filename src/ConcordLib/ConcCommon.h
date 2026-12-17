@@ -477,10 +477,6 @@ extern void FreeConcordDicts();
 extern const CLemmatizer* GetLemmatizerByLanguage (MorphLanguageEnum Langua);
 // return a grammatical table  by a language indentifier
 extern const CAgramtab* GetGramtabByLanguage (MorphLanguageEnum Langua);
-// recode a word from the user (corpus) encoding to the internal encoding of the morphology (and back);
-// identity except for German, see "Software\\Dialing\\Lemmatizer\\German\\ExtEncoding" in rml.ini
-extern bool MorphUtf8ToSingleByte (MorphLanguageEnum Langua, const std::string& utf8, std::string& out);
-extern std::string MorphSingleByteToUtf8 (MorphLanguageEnum Langua, const std::string& s);
 
 // compare hits by break-number (for query evaluation, e.g. CQueryBinaryOperationNode::hits_and_positions_intersection())
 struct CHitCompareByBreak
