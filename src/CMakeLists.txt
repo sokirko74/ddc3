@@ -74,6 +74,9 @@ add_subdirectory (nlp_base/lemmatizer_base_lib)
 
 #-- morphology dictionaries: built from nlp_base/data into ${CMAKE_BINARY_DIR}/dict/Morph/<Language>
 #   ($DDC3/dict/Morph should point there; see config/rml.ini)
+#   They depend on the data only, not on the morph_gen binary: morph_gen is relinked by any change of nlp_base,
+#   and the dictionaries were rebuilt (minutes) though they did not change. After a change of the dictionary
+#   format run: make ddc_nlp_bases_rebuild
 add_executable(morph_gen nlp_base/morph_gen/morph_gen.cpp)
 target_link_libraries(morph_gen lemmatizer_base_lib)
 set(DDC_MORPH_DICTS_DIR ${CMAKE_BINARY_DIR}/dict/Morph)
@@ -87,7 +90,7 @@ foreach(_lang Russian English German)
         COMMAND ${CMAKE_COMMAND} -E make_directory ${_out}
         COMMAND ${CMAKE_COMMAND} -E copy ${_in}/gramtab.json ${_out}/gramtab.json
         COMMAND morph_gen --input project.mwz --output-folder ${_out} --postfix-len 5 --min-freq 3
-        DEPENDS morph_gen ${_in}/morphs.json ${_in}/project.mwz ${_in}/gramtab.json
+        DEPENDS ${_in}/morphs.json ${_in}/project.mwz ${_in}/gramtab.json
         WORKING_DIRECTORY ${_in}
         COMMENT "Building ${_lang} morphology dictionary"
         VERBATIM
@@ -95,6 +98,13 @@ foreach(_lang Russian English German)
     list(APPEND _ddc_morph_outputs ${_files})
 endforeach()
 add_custom_target(ddc_nlp_bases ALL DEPENDS ${_ddc_morph_outputs})
+add_dependencies(ddc_nlp_bases morph_gen)
+add_custom_target(ddc_nlp_bases_rebuild
+    COMMAND ${CMAKE_COMMAND} -E remove_directory ${DDC_MORPH_DICTS_DIR}
+    COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target ddc_nlp_bases
+    COMMENT "Rebuilding the morphology dictionaries"
+    VERBATIM
+)
 
 #-- graphematics and structural dictionaries (Ross) from nlp_base (nlp_base)
 add_subdirectory (nlp_base/dicts/StructDictLib)
